@@ -1,0 +1,54 @@
+#!/bin/bash
+# tb-run <cwd> -- <cmd...>: run a command in <cwd>, but only once the nearest .git
+# is read-only (see entrypoint.sh). Refuses with exit 77 if it stays writable.
+
+# Directories where the .git lookup stops (colon separated; override for tests only).
+TB_RUN_ROOTS=${TB_RUN_ROOTS:-/home/openchamber/workspaces:/home/openchamber/.local/share/opencode/worktree}
+
+# tb_find_git <dir>: print the nearest .git (dir or file) at or above <dir>, or nothing.
+tb_find_git() {
+  local d root r
+  d=$(cd "$1" 2>/dev/null && pwd -P) || return 0
+  while :; do
+    if [ -e "$d/.git" ] || [ -L "$d/.git" ]; then
+      printf '%s\n' "$d/.git"
+      return 0
+    fi
+    # stop at a root (checked after looking in it) or the filesystem root
+    root=
+    while IFS= read -r r; do
+      [ -n "$r" ] || continue
+      r=$(cd "$r" 2>/dev/null && pwd -P) || continue
+      [ "$d" = "$r" ] && root=1
+    done < <(printf '%s\n' "${TB_RUN_ROOTS//:/$'\n'}")
+    [ -n "$root" ] && return 0
+    [ "$d" = / ] && return 0
+    d=$(dirname "$d")
+  done
+}
+
+main() {
+  local cwd=${1:-} g waited=0 wait=${TB_RUN_WAIT:-60} interval=${TB_RUN_INTERVAL:-5}
+  if [ $# -lt 3 ] || [ "$2" != "--" ]; then
+    echo "usage: tb-run <cwd> -- <cmd...>" >&2
+    return 2
+  fi
+  shift 2
+  cd "$cwd" 2>/dev/null || { echo "tb: no such directory: $cwd" >&2; return 1; }
+  g=$(tb_find_git "$PWD")
+  if [ -n "$g" ]; then
+    while [ -w "$g" ]; do
+      if [ "$waited" -ge "$wait" ]; then
+        echo "tb: $g is writable; refusing to run (read-only .git protection not active, see /var/log/tb-protect-git.log)" >&2
+        return 77
+      fi
+      sleep "$interval"
+      waited=$((waited + interval))
+    done
+  fi
+  exec "$@"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main "$@"
+fi

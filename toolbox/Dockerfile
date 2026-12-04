@@ -26,6 +26,7 @@ RUN userdel -r ubuntu \
 
 COPY sshd.conf /etc/ssh/sshd_config.d/toolbox.conf
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --chmod=0755 tb-run /usr/local/bin/tb-run
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 # rustup lives in the home volume (~/.rustup, ~/.cargo), installed as the user.

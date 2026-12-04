@@ -158,7 +158,7 @@ Each step is one commit. Commit steps 2–7 locally and push once, in step 8.
   - **`secrets.env.example`:** commented examples such as `# OPENAI_API_KEY=`, `# GH_TOKEN=` and `# <MCP>_API_KEY=`. Explain that any variable here reaches `openchamber` and `litellm`.
   Done when: the files exist, contain no real values, and gitleaks (step 6) passes on them.
 
-- [ ] 5. Make `.git` read-only inside the toolbox
+- [x] 5. Make `.git` read-only inside the toolbox
   Files: `toolbox/entrypoint.sh`, new `toolbox/tb-run`, new `toolbox/test-tb-run.sh`, `toolbox/Dockerfile` (COPY `tb-run` to `/usr/local/bin/tb-run`), `client/tb`.
   Change:
   - **`entrypoint.sh`:** before starting sshd, start a background root loop. Every 30 s it does:
