@@ -198,7 +198,7 @@ Each step is one commit. Commit steps 2–7 locally and push once, in step 8.
   Pin every action to a major version.
   Done when: CI on the PR (step 8) is green. It must not push on a PR.
 
-- [ ] 7. Write the README
+- [x] 7. Write the README
   Files: new `README.md`.
   Change: one page, with these sections:
   - **What it is:** the four services and a short diagram.
