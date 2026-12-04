@@ -1,0 +1,18 @@
+# Minimal LiteLLM proxy config. Copy to ${AGENT_CONFIG_DIR}/litellm/config.yaml
+# (mounted at /app/config/config.yaml in the container).
+# Optional: put a custom_hooks.py next to it in the same directory.
+
+model_list:
+  # model_name is what clients (openchamber) request.
+  - model_name: my-model
+    litellm_params:
+      # "openai/" tells LiteLLM to speak the OpenAI API to api_base.
+      # Replace <model-id> with a model your logged-in provider offers via
+      # cli-proxy-api (list them: GET http://cli-proxy-api:8317/v1/models).
+      model: openai/<model-id>
+      api_base: http://cli-proxy-api:8317/v1
+      api_key: os.environ/CPA_API_KEY
+
+general_settings:
+  # Read from the LITELLM_MASTER_KEY environment variable (set via compose).
+  master_key: os.environ/LITELLM_MASTER_KEY

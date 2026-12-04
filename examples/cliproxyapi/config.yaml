@@ -1,0 +1,23 @@
+# Minimal CLIProxyAPI config. Copy to ${AGENT_CONFIG_DIR}/cliproxyapi/config.yaml
+# (mounted read-only at /CLIProxyAPI/config.yaml in the container).
+#
+# Uses the long-standing flat layout, which current and older releases both
+# accept. Newer releases also offer a "v8" nested layout; see config.example.yaml
+# in https://github.com/router-for-me/CLIProxyAPI
+
+# Empty host binds all interfaces inside the container. compose.yaml only
+# publishes the port on the host's loopback.
+host: ""
+port: 8317
+
+# Where logged-in provider credentials are stored. Must match the container
+# path that compose.yaml mounts from ${AGENT_CONFIG_DIR}/cliproxyapi/auths.
+auth-dir: "/root/.cli-proxy-api"
+
+# Keys that clients (here: LiteLLM) must send to use this proxy.
+# Replace the placeholder with a long random value. It must equal CPA_API_KEY.
+api-keys:
+  - "REPLACE_WITH_CPA_API_KEY"
+
+# The management API and panel stay disabled while remote-management.secret-key
+# is unset or empty, so that section is intentionally omitted.

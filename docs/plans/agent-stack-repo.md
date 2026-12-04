@@ -150,7 +150,7 @@ Each step is one commit. Commit steps 2–7 locally and push once, in step 8.
   - (after deploy) `docker compose up -d` with a missing `${AGENT_CONFIG_DIR}/plans` fails with "bind source path does not exist".
   Risk: Compose must be 2.24 or newer for `env_file.required`. State that in the README.
 
-- [ ] 4. Add the examples
+- [x] 4. Add the examples
   Files: new `examples/litellm/config.yaml`, `examples/cliproxyapi/config.yaml`, `examples/secrets.env.example`.
   Change:
   - **LiteLLM config:** a minimal `config.yaml` with one model routed through cli-proxy-api (`api_base: http://cli-proxy-api:8317/v1`, `api_key: os.environ/CPA_API_KEY`) and `general_settings.master_key: os.environ/LITELLM_MASTER_KEY`. Check the keys against current LiteLLM docs (Context7).
