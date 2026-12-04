@@ -1,0 +1,19 @@
+#!/bin/sh
+# tb: run a command in a throwaway container from the project's image.
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+image=
+[ -f "$root/.tb" ] && image=$(head -n 1 "$root/.tb")
+[ -n "$image" ] || image=${TB_IMAGE:-}
+if [ -z "$image" ]; then
+	echo "tb: no .tb file in $root" >&2
+	exit 2
+fi
+gitdir=$(git rev-parse --path-format=absolute --git-common-dir)
+
+# :ro so build/install scripts cannot rewrite .git hooks or config.
+if [ -t 0 ]; then
+	exec docker run --rm -i -t --user 1000:1000 -v "$root:$root" -v "$gitdir:$gitdir:ro" -v tb-cache:/cache -w "$PWD" "$image" "$@"
+fi
+exec docker run --rm -i --user 1000:1000 -v "$root:$root" -v "$gitdir:$gitdir:ro" -v tb-cache:/cache -w "$PWD" "$image" "$@"
