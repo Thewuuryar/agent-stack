@@ -1,0 +1,26 @@
+# Example litellm config (mounted at /app/config/config.yaml).
+# Placeholder model names and ids: replace with your own.
+# LITELLM_MASTER_KEY is read from the environment, so general_settings.master_key is not needed.
+
+model_list:
+  # goat: CommandCode API models, used first.
+  - model_name: goat-model
+    litellm_params:
+      model: openai/goat-model-id # placeholder upstream model id
+      # Placeholder: verify the real CommandCode OpenAI-compatible base URL.
+      api_base: https://api.commandcode.ai/v1
+      # COMMANDCODE_API_KEY comes from the optional secrets.env.
+      api_key: os.environ/COMMANDCODE_API_KEY
+
+  # cpa: cli-proxy-api, used when goat fails (e.g. quota exhausted).
+  - model_name: cpa-model
+    litellm_params:
+      model: openai/cpa-model-id # placeholder upstream model id
+      api_base: http://cli-proxy-api:8317/v1
+      api_key: os.environ/CPA_API_KEY
+
+litellm_settings:
+  # Retries run first; if the call still fails (429 quota/rate-limit, 5xx, ...),
+  # litellm falls back from goat-model to cpa-model.
+  num_retries: 1
+  fallbacks: [{"goat-model": ["cpa-model"]}]
