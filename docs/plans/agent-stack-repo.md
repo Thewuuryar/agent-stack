@@ -228,7 +228,7 @@ Each step is one commit. Commit steps 2–7 locally and push once, in step 8.
   - **How `tb` works:** the read-only `.git` and exit code 77, and the nightly `reset.sh` cron line.
   Done when: every variable in `.env.example` is explained in the README, and `grep -niE 'tetera|/opt/agent-stack' README.md` matches only the `STACK_DATA` default.
 
-- [ ] 8. Push and open a draft PR
+- [x] 8. Push and open a draft PR
   Change:
   - Run gitleaks locally first: `tb docker run --rm -v "$PWD:$PWD" -w "$PWD" zricethezav/gitleaks:latest detect -s . --no-banner`.
   - `git push -u origin agent/agent-stack-init`.
