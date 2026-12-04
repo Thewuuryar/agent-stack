@@ -1,0 +1,3 @@
+#!/bin/bash
+# Run a command in the toolbox container, in the same folder. For pipes or &&: tb bash -c '...'
+exec ssh -tt -o BatchMode=yes -o LogLevel=ERROR toolbox "stty -onlcr 2>/dev/null; cd $(printf %q "$PWD") && exec $(printf '%q ' "$@")"
