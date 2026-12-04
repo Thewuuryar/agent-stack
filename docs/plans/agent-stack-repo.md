@@ -183,7 +183,7 @@ Each step is one commit. Commit steps 2–7 locally and push once, in step 8.
   - (after deploy) in a freshly cloned repo, the first `tb true` succeeds within 60 s.
   Risk: the remount may not be allowed under sysbox on the host's kernel. Then every `tb` command exits 77. The README must name the log file, and the owner reports back before any merge. Don't replace `/home/openchamber/.local/bin/tb` yourself: the running toolbox has no `tb-run` yet. The owner installs `client/tb` after deploying.
 
-- [ ] 6. Add CI
+- [x] 6. Add CI
   Files: new `.github/workflows/ci.yml`.
   Change: one workflow, on `pull_request` and on `push` to `main`, `permissions: { contents: read, packages: write }`. Steps:
   1. Checkout with `fetch-depth: 0`.
