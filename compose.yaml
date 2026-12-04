@@ -1,0 +1,132 @@
+# Requires Docker Compose 2.24+ (env_file with `required: false`).
+# Data lives under ${STACK_DATA}; config lives under ${AGENT_CONFIG_DIR}
+# (defaults to ${STACK_DATA}/config). Bind sources are never auto-created.
+
+services:
+  openchamber:
+    image: ghcr.io/openchamber/openchamber:latest
+    ports:
+      # Loopback only; expose remotely via a host VPN/tunnel.
+      - "127.0.0.1:3001:3000"
+    environment:
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+      OPENCHAMBER_UI_PASSWORD: ${OPENCHAMBER_UI_PASSWORD:-}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
+      CPA_API_KEY: ${CPA_API_KEY:-}
+    env_file:
+      - path: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/secrets.env
+        required: false
+    volumes:
+      # Client certs for the dind API; read-only, mounted into openchamber only.
+      - type: bind
+        source: ${STACK_DATA:-/opt/agent-stack}/docker-certs/client
+        target: /certs/client
+        read_only: true
+        bind:
+          create_host_path: false
+      # Same path as in the `docker` service: `-v $PWD:$PWD` resolves in dind.
+      - type: bind
+        source: ${WORKSPACES_DIR:?set WORKSPACES_DIR}
+        target: ${WORKSPACES_DIR:?set WORKSPACES_DIR}
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/openchamber
+        target: /home/openchamber/.config
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/plans
+        target: /home/openchamber/.opencode/plan
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${STACK_DATA:-/opt/agent-stack}/openchamber/local
+        target: /home/openchamber/.local
+        bind:
+          create_host_path: false
+      # /home/openchamber is root-owned; plugin installs need a writable cache.
+      - type: bind
+        source: ${STACK_DATA:-/opt/agent-stack}/openchamber/cache
+        target: /home/openchamber/.cache
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${STACK_DATA:-/opt/agent-stack}/openchamber/ssh
+        target: /home/openchamber/.ssh
+        bind:
+          create_host_path: false
+    depends_on:
+      - docker
+      - cli-proxy-api
+      - litellm
+    restart: unless-stopped
+
+  cli-proxy-api:
+    image: eceasy/cli-proxy-api:latest
+    ports:
+      # API + panel, and Claude OAuth callback. Loopback only: never off-host.
+      - "127.0.0.1:8317:8317"
+      - "127.0.0.1:54545:54545"
+    environment:
+      CPA_API_KEY: ${CPA_API_KEY:-}
+    volumes:
+      - type: bind
+        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/cliproxyapi/config.yaml
+        target: /CLIProxyAPI/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/cliproxyapi/auths
+        target: /root/.cli-proxy-api
+        bind:
+          create_host_path: false
+    restart: unless-stopped
+
+  litellm:
+    image: ghcr.io/berriai/litellm:1.111.1
+    command: ["--config", "/app/config/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
+      CPA_API_KEY: ${CPA_API_KEY:-}
+    env_file:
+      - path: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/secrets.env
+        required: false
+    volumes:
+      - type: bind
+        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/litellm
+        target: /app/config
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      - cli-proxy-api
+    restart: unless-stopped
+
+  # No ports: the Docker API is reached over TLS 2376 on the compose network only, never plain TCP.
+  docker:
+    image: docker:29-dind
+    runtime: sysbox-runc
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - type: bind
+        source: ${STACK_DATA:-/opt/agent-stack}/docker-certs
+        target: /certs
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${STACK_DATA:-/opt/agent-stack}/docker
+        target: /var/lib/docker
+        bind:
+          create_host_path: false
+      # Same path as in openchamber: tb's `-v $PWD:$PWD` resolves in this container.
+      - type: bind
+        source: ${WORKSPACES_DIR:?set WORKSPACES_DIR}
+        target: ${WORKSPACES_DIR:?set WORKSPACES_DIR}
+        bind:
+          create_host_path: false
+    restart: unless-stopped
