@@ -127,7 +127,7 @@ Each step is one commit. Commit steps 2–7 locally and push once, in step 8.
   - `grep -rniE 'tetera|/opt/agent-stack|commandcode|context7|exa_api' .` returns nothing.
   - shellcheck passes on `toolbox/*.sh` and `client/tb`.
 
-- [ ] 3. Write `compose.yaml` and `.env.example`
+- [x] 3. Write `compose.yaml` and `.env.example`
   Files: new `compose.yaml`, `.env.example`, `.gitignore` (ignore `.env`).
   Change:
   - Start from the host compose file in Context and apply these changes:
