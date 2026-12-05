@@ -24,7 +24,13 @@ mkdir -p "$AGENT_CONFIG_DIR"/openchamber \
          "$AGENT_CONFIG_DIR"/plans \
          "$AGENT_CONFIG_DIR"/cliproxyapi/auths \
          "$AGENT_CONFIG_DIR"/litellm
+sudo chown -R 1000:1000 "$AGENT_CONFIG_DIR"/openchamber \
+         "$AGENT_CONFIG_DIR"/plans \
+         "$STACK_DATA"/openchamber
+sudo chmod 700 "$STACK_DATA"/openchamber/ssh
 ```
+
+The openchamber image runs as uid 1000; its folders must be owned by that uid, or the container exits with `EACCES` and restarts in a loop.
 
 `WORKSPACES_DIR` must also exist. It is mounted at the same path in `openchamber` and `docker`.
 
