@@ -34,7 +34,7 @@ mkdir -p "$AGENT_CONFIG_DIR"/openchamber \
 4. Optional: `${AGENT_CONFIG_DIR}/secrets.env` is loaded by `openchamber` and `litellm` if present. Put provider keys there, for example `COMMANDCODE_API_KEY`, which the example litellm config reads.
 5. `docker compose up -d`
 
-Ports are bound to loopback: `127.0.0.1:3001` (openchamber), `127.0.0.1:8317` and `127.0.0.1:54545` (cli-proxy-api).
+Ports are bound to loopback. Optional host ports in `.env`: `OPENCHAMBER_PORT` (default 3001, openchamber), `CPA_PORT` (default 8317, cli-proxy-api API and panel) and `CPA_OAUTH_PORT` (default 54545, cli-proxy-api OAuth callback).
 
 ## Docker CLI in openchamber
 
@@ -68,7 +68,7 @@ tb sh -c 'cmd1 | cmd2'   # for pipes
 - **No toolchains in this repo.** Per-project images or devcontainers are separate, later work.
 - **`create_host_path: false`.** A typo in a path fails at start instead of silently creating an empty folder.
 - **Three keys in compose, plus optional `secrets.env`.** `OPENCHAMBER_UI_PASSWORD`, `LITELLM_MASTER_KEY` and `CPA_API_KEY` live in `.env`. Everything else (such as `COMMANDCODE_API_KEY`) goes in `secrets.env`, which is not tracked in git.
-- **Ports on 127.0.0.1 only.** Reach the stack remotely through a host VPN or tunnel.
+- **Ports on 127.0.0.1 only.** The host port is configurable, the loopback address is not. Reach the stack remotely through a host VPN or tunnel.
 - **gVisor later, not Kata.** The openchamber container has no `/dev/kvm`, which Kata needs.
 - **Out of scope:** per-session containers, queues, Coder, Dagger.
 
