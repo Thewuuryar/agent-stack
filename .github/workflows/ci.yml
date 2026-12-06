@@ -13,11 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: shellcheck
-        run: shellcheck bin/tb bin/preflight test/tb.sh
+        run: shellcheck bin/tb bin/preflight test/tb.sh test/compose-rules.sh
       - name: tb tests
         run: sh test/tb.sh
       - name: compose config
         run: cp .env.example .env && docker compose config -q
+      - name: compose rules
+        run: sh test/compose-rules.sh
 
   gitleaks:
     runs-on: ubuntu-latest

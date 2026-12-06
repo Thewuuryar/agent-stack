@@ -58,6 +58,9 @@ services:
         target: /home/openchamber/.ssh
         bind:
           create_host_path: false
+    networks:
+      - default
+      - docker-api
     depends_on:
       - docker
       - cli-proxy-api
@@ -110,6 +113,8 @@ services:
   docker:
     image: docker:29-dind
     runtime: sysbox-runc
+    networks:
+      - docker-api
     environment:
       DOCKER_TLS_CERTDIR: /certs
     volumes:
@@ -130,3 +135,8 @@ services:
         bind:
           create_host_path: false
     restart: unless-stopped
+
+# Not internal: the build daemon pulls images. Only openchamber and the daemon join docker-api.
+networks:
+  default: {}
+  docker-api: {}

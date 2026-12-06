@@ -72,6 +72,8 @@ tb sh -c 'cmd1 | cmd2'   # for pipes
 - **Throwaway build containers on a nested daemon.** Builds run in `docker run --rm` containers on a daemon inside a Sysbox container. The `docker` service is not privileged.
 - **TLS on 2376 only, never 2375.** A plain Docker API reachable from a build container could be used to start a container that remounts `.git` writable. Client certs are mounted read-only into `openchamber` only.
 - **`.git` read-only in `tb`.** This stops build and install scripts from rewriting hooks or config. It does not stop the agent itself, which holds the client certs and can talk to the daemon directly.
+- **Docker API on its own network.** Only openchamber and dagu share `docker-api` with the build daemon; litellm and cli-proxy-api can't reach the Docker API.
+- **Never on `apps`.** openchamber, litellm, cli-proxy-api, docker (dind), anytype and dagu never join `apps` and never get `muximux.*` labels.
 - **No toolchains in this repo.** Per-project images or devcontainers are separate, later work.
 - **`create_host_path: false`.** A typo in a path fails at start instead of silently creating an empty folder.
 - **Three keys in compose, plus optional `secrets.env`.** `OPENCHAMBER_UI_PASSWORD`, `LITELLM_MASTER_KEY` and `CPA_API_KEY` live in `.env`. Everything else (such as `COMMANDCODE_API_KEY`) goes in `secrets.env`, which is not tracked in git.
