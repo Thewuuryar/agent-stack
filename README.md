@@ -55,6 +55,14 @@ docker compose --profile automation up -d dagu
 
 The UI is on `127.0.0.1:8090` (`DAGU_PORT`); log in with `DAGU_USER` (default `admin`) and `DAGU_PASSWORD`.
 
+`knowledge-site` (daily at 03:00) builds code graphs, README mind maps and a CodeCharta city for the workspaces, with no LLM. Create the output dir once with `mkdir -m 777 "$WORKSPACES_DIR/.knowledge-site"` (job containers run as different users). Run it by hand:
+
+```sh
+docker compose exec dagu dagu start /dags/knowledge-site.yaml
+```
+
+Outputs land in `${WORKSPACES_DIR}/.knowledge-site`. Override the defaults with `-- REPOS="a b" MAPS="a/README.md" INDEX=path`.
+
 ## Knowledge stack
 
 Optional: Anytype notes for the agents, plus telemetry. See [knowledge/README.md](knowledge/README.md) for the services. To wire it into openchamber:

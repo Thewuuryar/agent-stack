@@ -13,13 +13,22 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: shellcheck
-        run: shellcheck bin/tb bin/preflight test/tb.sh test/compose-rules.sh
+        run: shellcheck bin/tb bin/preflight test/tb.sh test/compose-rules.sh test/dagu-e2e.sh
       - name: tb tests
         run: sh test/tb.sh
       - name: compose config
         run: cp .env.example .env && docker compose config -q
       - name: compose rules
         run: sh test/compose-rules.sh
+      - name: dagu validate
+        run: docker run --rm -v "$PWD/dagu:/dags:ro" ghcr.io/dagucloud/dagu:2.28.1 dagu validate /dags/knowledge-site.yaml
+
+  dagu-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: knowledge-site DAG
+        run: sh test/dagu-e2e.sh
 
   knowledge:
     runs-on: ubuntu-latest

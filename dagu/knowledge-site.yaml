@@ -1,0 +1,78 @@
+# Builds the static knowledge site under ${WORKSPACES_DIR}/.knowledge-site.
+# Deterministic: no LLM, no secrets. Workspaces are mounted read-only; every step writes only to /out.
+# Dagu runs `command` without a shell unless `shell` is set, and does not pass step env into the
+# container, so params go in through with.container.Env and `shell: [sh]` runs the one-line command.
+schedule: "0 3 * * *"
+
+params:
+  - REPOS: "tetera agent-stack"
+  - MAPS: "tetera/README.md agent-stack/README.md"
+  - INDEX: "agent-stack/knowledge/site/index.html"
+
+env:
+  - OUT: ${WORKSPACES_DIR}/.knowledge-site
+
+steps:
+  - id: graphify
+    action: docker.run
+    with:
+      image: python:3.13.18-slim
+      pull: missing
+      auto_remove: true
+      volumes:
+        - ${WORKSPACES_DIR}:/ws:ro
+        - ${OUT}:/out
+      container:
+        Env:
+          - REPOS=${params.REPOS}
+      shell: ["sh"]
+      command: "pip install --no-cache-dir graphifyy==0.9.127 && for r in $REPOS; do mkdir -p /out/graphify/$r && GRAPHIFY_OUT=/out/graphify/$r graphify update /ws/$r --force; done"
+
+  - id: markmap
+    depends: graphify
+    action: docker.run
+    with:
+      image: node:24.23.0-bookworm-slim
+      pull: missing
+      auto_remove: true
+      volumes:
+        - ${WORKSPACES_DIR}:/ws:ro
+        - ${OUT}:/out
+      container:
+        Env:
+          - MAPS=${params.MAPS}
+          - npm_config_cache=/tmp/npm
+      shell: ["sh"]
+      command: "mkdir -p /out/markmap && for m in $MAPS; do npx -y @markmap/cli@1.1.2 --no-open -o /out/markmap/$(echo $m | tr / -).html /ws/$m; done"
+
+  - id: codecharta
+    depends: markmap
+    action: docker.run
+    with:
+      image: codecharta/codecharta-analysis:2.4.0
+      pull: missing
+      auto_remove: true
+      volumes:
+        - ${WORKSPACES_DIR}:/ws:ro
+        - ${OUT}:/out
+      container:
+        Env:
+          - REPOS=${params.REPOS}
+      shell: ["sh"]
+      command: "mkdir -p /out/codecharta && for r in $REPOS; do ccsh unifiedparser /ws/$r -nc -o /out/codecharta/$r.cc.json; done"
+
+  - id: index
+    depends: codecharta
+    action: docker.run
+    with:
+      image: python:3.13.18-slim
+      pull: missing
+      auto_remove: true
+      volumes:
+        - ${WORKSPACES_DIR}:/ws:ro
+        - ${OUT}:/out
+      container:
+        Env:
+          - INDEX=${params.INDEX}
+      shell: ["sh"]
+      command: "cp /ws/$INDEX /out/index.html"
