@@ -6,23 +6,39 @@ set -eu
 env_file=.env
 [ -f "$env_file" ] || env_file=.env.example
 
+# Default render, then the automation profile (adds dagu).
 cfg=$(docker compose --env-file "$env_file" config --format json)
+cfg_auto=$(docker compose --env-file "$env_file" --profile automation config --format json)
 
 # In compose JSON, `networks` is an object keyed by network name; a service
 # without explicit networks appears under `default`.
-fail=$(printf '%s' "$cfg" | jq -r '
-  .services | to_entries[] | .key as $s | .value as $v
-  | ($v.networks // {} | keys) as $nets
-  | (
-      ($v.labels // {} | keys[] | select(startswith("muximux.")) | "\($s): has label \(.)"),
-      (select($nets | index("apps")) | "\($s): is on network apps"),
-      (select(($s == "litellm" or $s == "cli-proxy-api") and ($nets | index("docker-api"))) | "\($s): is on network docker-api"),
-      (select($s == "docker" and ($nets | index("default"))) | "\($s): is on network default")
-    )
+fail=
+for c in "$cfg" "$cfg_auto"; do
+  out=$(printf '%s' "$c" | jq -r '
+    .services | to_entries[] | .key as $s | .value as $v
+    | ($v.networks // {} | keys) as $nets
+    | (
+        ($v.labels // {} | keys[] | select(startswith("muximux.")) | "\($s): has label \(.)"),
+        (select($nets | index("apps")) | "\($s): is on network apps"),
+        (select(($s == "litellm" or $s == "cli-proxy-api") and ($nets | index("docker-api"))) | "\($s): is on network docker-api"),
+        (select($s == "docker" and ($nets | index("default"))) | "\($s): is on network default")
+      )
+  ')
+  [ -z "$out" ] || fail="$fail$out
+"
+done
+
+# dagu (profile automation) must be on docker-api only.
+out=$(printf '%s' "$cfg_auto" | jq -r '
+  (.services.dagu.networks // {} | keys) as $nets
+  | select($nets != ["docker-api"])
+  | "dagu: networks must be exactly docker-api, got \($nets | join(","))"
 ')
+[ -z "$out" ] || fail="$fail$out
+"
 
 if [ -n "$fail" ]; then
-  printf '%s\n' "$fail" >&2
+  printf '%s' "$fail" >&2
   exit 1
 fi
 echo "compose rules ok"
