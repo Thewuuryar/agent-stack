@@ -3,7 +3,7 @@
 set -eu
 
 # Services that get a Muximux tile in examples/compose.muximux.yaml.
-TILES="graphify-viewer codecharta openobserve"
+TILES="graphify-viewer codecharta openobserve sourcebot-gate"
 
 # Use .env when present, else the example values (required vars must be set).
 env_file=.env
@@ -28,6 +28,18 @@ out=$(printf '%s' "$cfg" | jq -r '
 ')
 [ -z "$out" ] || fail="$fail$out
 "
+
+# Sourcebot, Postgres and Redis sit on sourcebot-internal and nothing else, in both renders.
+for c in "$cfg" "$cfg_mux"; do
+  out=$(printf '%s' "$c" | jq -r '
+    ["sourcebot", "postgres", "redis"][] as $s
+    | (.services[$s].networks // {} | keys) as $nets
+    | select($nets != ["sourcebot-internal"])
+    | "\($s): networks [\($nets | join(","))], want [sourcebot-internal]"
+  ')
+  [ -z "$out" ] || fail="$fail$out
+"
+done
 
 # Muximux render: services with a muximux label = services on apps = TILES.
 out=$(printf '%s' "$cfg_mux" | jq -r --arg tiles "$TILES" '

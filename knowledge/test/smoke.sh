@@ -19,19 +19,33 @@ for n in knowledge-agents knowledge-telemetry; do
 done
 
 mkdir -p "$STACK_DATA/openobserve" "$WORKSPACES_DIR/.knowledge-site"
+sudo mkdir -p "$STACK_DATA/sourcebot" "$STACK_DATA/sourcebot-postgres" "$STACK_DATA/sourcebot-redis"
+sb_uid=$(docker run --rm --entrypoint id ghcr.io/sourcebot-dev/sourcebot:v6.1.4 -u sourcebot)
+echo "sourcebot uid: $sb_uid"
+sudo chown "$sb_uid" "$STACK_DATA/sourcebot"
+sudo chown 70 "$STACK_DATA/sourcebot-postgres"
+sudo chown 999 "$STACK_DATA/sourcebot-redis"
 echo hello >"$WORKSPACES_DIR/.knowledge-site/hello.txt"
 chmod a+rx "$WORKSPACES_DIR" "$WORKSPACES_DIR/.knowledge-site"
 chmod a+r "$WORKSPACES_DIR/.knowledge-site/hello.txt"
 
 trap 'compose down' EXIT
 
-compose up -d graphify-viewer codecharta openobserve
+compose up -d graphify-viewer codecharta openobserve sourcebot sourcebot-gate postgres redis
 
-for url in http://graphify-viewer:8080/hello.txt http://codecharta:80/ http://openobserve:5080/healthz; do
+for url in http://graphify-viewer:8080/hello.txt http://codecharta:80/ http://openobserve:5080/healthz http://sourcebot-gate:8080/; do
   ok=
   i=0
   while [ "$i" -lt 30 ]; do
-    if docker run --rm --network apps caddy:2.11.9-alpine wget -qO- "$url" >/dev/null 2>&1; then
+    if [ "$url" = "http://sourcebot-gate:8080/" ]; then
+      # Any HTTP status below 500 counts; wget exits non-zero on 4xx, so parse stderr.
+      status=$(docker run --rm --network apps caddy:2.11.9-alpine wget -S --spider "$url" 2>&1 \
+        | sed -n 's|^ *HTTP/[0-9.]* \([0-9][0-9]*\).*|\1|p' | tail -n 1) || status=
+      if [ -n "$status" ] && [ "$status" -lt 500 ]; then
+        ok=1
+        break
+      fi
+    elif docker run --rm --network apps caddy:2.11.9-alpine wget -qO- "$url" >/dev/null 2>&1; then
       ok=1
       break
     fi

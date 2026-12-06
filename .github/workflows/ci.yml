@@ -34,6 +34,8 @@ jobs:
         run: cp .env.example .env && docker compose config -q
       - name: knowledge rules
         run: sh test/rules.sh
+      - name: sourcebot-gate Caddyfile
+        run: docker run --rm -v "$PWD/sourcebot-gate:/etc/caddy:ro" caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile
 
   knowledge-smoke:
     runs-on: ubuntu-latest

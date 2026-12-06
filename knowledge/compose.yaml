@@ -8,6 +8,9 @@ networks:
     external: true
   knowledge-telemetry:
     external: true
+  # No route out: Sourcebot, Postgres and Redis live here; only the gate bridges.
+  sourcebot-internal:
+    internal: true
 
 services:
   graphify-viewer:
@@ -46,3 +49,93 @@ services:
     networks:
       - default
       - knowledge-telemetry
+
+  sourcebot:
+    image: ghcr.io/sourcebot-dev/sourcebot:v6.1.4
+    user: sourcebot
+    restart: unless-stopped
+    environment:
+      CONFIG_PATH: /config/config.json
+      AUTH_URL: ${SOURCEBOT_AUTH_URL:?}
+      AUTH_SECRET: ${SOURCEBOT_AUTH_SECRET:?}
+      SOURCEBOT_ENCRYPTION_KEY: ${SOURCEBOT_ENCRYPTION_KEY:?}
+      DATABASE_URL: postgresql://sourcebot:${SOURCEBOT_DB_PASSWORD:?}@postgres:5432/sourcebot
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - type: bind
+        source: ./sourcebot
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${WORKSPACES_DIR:?set WORKSPACES_DIR}
+        target: /repos
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${STACK_DATA:?set STACK_DATA}/sourcebot
+        target: /data
+        bind:
+          create_host_path: false
+    networks:
+      - sourcebot-internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16.11-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sourcebot
+      POSTGRES_DB: sourcebot
+      POSTGRES_PASSWORD: ${SOURCEBOT_DB_PASSWORD:?}
+    volumes:
+      - type: bind
+        source: ${STACK_DATA:?set STACK_DATA}/sourcebot-postgres
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sourcebot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - sourcebot-internal
+
+  redis:
+    image: redis:8.4-alpine
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ${STACK_DATA:?set STACK_DATA}/sourcebot-redis
+        target: /data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - sourcebot-internal
+
+  # Only way in: proxies to Sourcebot and sets a CSP so the page talks to itself.
+  sourcebot-gate:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ./sourcebot-gate
+        target: /etc/caddy
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - default
+      - sourcebot-internal
