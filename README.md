@@ -55,6 +55,15 @@ docker compose --profile automation up -d dagu
 
 The UI is on `127.0.0.1:8090` (`DAGU_PORT`); log in with `DAGU_USER` (default `admin`) and `DAGU_PASSWORD`.
 
+## Knowledge stack
+
+Optional: Anytype notes for the agents, plus telemetry. See [knowledge/README.md](knowledge/README.md) for the services. To wire it into openchamber:
+
+1. `cp examples/compose.knowledge.yaml compose.override.yaml` (git-ignored). It puts `openchamber` on `knowledge-agents` and `docker` on `knowledge-telemetry`; create both networks first with `docker network create --internal`.
+2. Merge `examples/opencode.anytype-mcp.json` into `${AGENT_CONFIG_DIR}/openchamber/opencode/opencode.json`.
+3. Add `ANYTYPE_API_KEY` to `${AGENT_CONFIG_DIR}/secrets.env`.
+4. `mkdir -p "$AGENT_CONFIG_DIR"/openchamber/opencode/skills && cp -r knowledge/skills/anytype-notes "$AGENT_CONFIG_DIR"/openchamber/opencode/skills/`
+
 ## Docker CLI in openchamber
 
 The openchamber image has no Docker CLI. Install the static client once, from inside the openchamber container:
