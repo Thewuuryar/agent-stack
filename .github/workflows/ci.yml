@@ -21,6 +21,35 @@ jobs:
       - name: compose rules
         run: sh test/compose-rules.sh
 
+  knowledge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: knowledge
+    steps:
+      - uses: actions/checkout@v6
+      - name: shellcheck
+        run: shellcheck test/*.sh
+      - name: compose config
+        run: cp .env.example .env && docker compose config -q
+      - name: knowledge rules
+        run: sh test/rules.sh
+
+  knowledge-smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: knowledge
+    steps:
+      - uses: actions/checkout@v6
+      - name: env
+        run: |
+          cp .env.example .env
+          sed -i "s|^STACK_DATA=.*|STACK_DATA=$RUNNER_TEMP/data|" .env
+          sed -i "s|^WORKSPACES_DIR=.*|WORKSPACES_DIR=$RUNNER_TEMP/ws|" .env
+      - name: smoke test
+        run: sh test/smoke.sh
+
   gitleaks:
     runs-on: ubuntu-latest
     steps:
