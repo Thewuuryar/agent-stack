@@ -38,7 +38,8 @@ The openchamber image runs as uid 1000; its folders must be owned by that uid, o
 2. Create `${AGENT_CONFIG_DIR}/cliproxyapi/config.yaml` yourself, following the cli-proxy-api documentation. It must exist before start, because compose will not create it.
 3. `cp examples/litellm/config.yaml "$AGENT_CONFIG_DIR"/litellm/` and replace the placeholder model names, ids and base URL.
 4. Optional: `${AGENT_CONFIG_DIR}/secrets.env` is loaded by `openchamber` and `litellm` if present. Put provider keys there, for example `COMMANDCODE_API_KEY`, which the example litellm config reads.
-5. `docker compose up -d`
+5. Run `bin/preflight` after loading `.env`; it must print `ok`.
+6. `docker compose up -d`
 
 Ports are bound to loopback. Optional host ports in `.env`: `OPENCHAMBER_PORT` (default 3001, openchamber), `CPA_PORT` (default 8317, cli-proxy-api API and panel) and `CPA_OAUTH_PORT` (default 54545, cli-proxy-api OAuth callback).
 

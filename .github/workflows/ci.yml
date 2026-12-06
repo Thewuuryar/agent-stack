@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: shellcheck
-        run: shellcheck bin/tb test/tb.sh
+        run: shellcheck bin/tb bin/preflight test/tb.sh
       - name: tb tests
         run: sh test/tb.sh
       - name: compose config
