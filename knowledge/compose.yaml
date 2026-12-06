@@ -125,6 +125,26 @@ services:
     networks:
       - sourcebot-internal
 
+  # Headless Anytype API for agents. Not a web UI: no tile, not on apps. The
+  # default network is only for Anytype's own cloud sync.
+  anytype:
+    build: ./anytype
+    image: knowledge-anytype:0.5.4
+    container_name: knowledge-anytype
+    command: ["anytype", "serve", "--listen-address", "0.0.0.0:31012"]
+    restart: unless-stopped
+    environment:
+      ANYTYPE_API_ALLOWED_HOSTS: anytype
+    volumes:
+      - type: bind
+        source: ${STACK_DATA:?set STACK_DATA}/anytype
+        target: /home/anytype
+        bind:
+          create_host_path: false
+    networks:
+      - default
+      - knowledge-agents
+
   # Only way in: proxies to Sourcebot and sets a CSP so the page talks to itself.
   sourcebot-gate:
     image: caddy:2.11.9-alpine

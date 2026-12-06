@@ -41,6 +41,15 @@ for c in "$cfg" "$cfg_mux"; do
 "
 done
 
+# Anytype: default (cloud sync) and knowledge-agents, nothing else.
+out=$(printf '%s' "$cfg" | jq -r '
+  (.services.anytype.networks // {} | keys) as $nets
+  | select($nets != ["default", "knowledge-agents"])
+  | "anytype: networks [\($nets | join(","))], want [default,knowledge-agents]"
+')
+[ -z "$out" ] || fail="$fail$out
+"
+
 # Muximux render: services with a muximux label = services on apps = TILES.
 out=$(printf '%s' "$cfg_mux" | jq -r --arg tiles "$TILES" '
   def names(f): [.services | to_entries[] | select(f) | .key] | sort;

@@ -36,6 +36,8 @@ jobs:
         run: sh test/rules.sh
       - name: sourcebot-gate Caddyfile
         run: docker run --rm -v "$PWD/sourcebot-gate:/etc/caddy:ro" caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile
+      - name: anytype image
+        run: docker compose build anytype && docker run --rm knowledge-anytype:0.5.4 anytype --version | grep -F 0.5.4
 
   knowledge-smoke:
     runs-on: ubuntu-latest
