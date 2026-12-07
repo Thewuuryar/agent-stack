@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/sourcebot-dev/sourcebot/v6.1.4/schemas/v3/index.json",
+  "connections": {
+    "local": {
+      "type": "git",
+      "url": "file:///repos/*"
+    }
+  }
+}

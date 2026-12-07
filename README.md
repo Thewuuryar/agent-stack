@@ -19,14 +19,16 @@ mkdir -p "$STACK_DATA"/docker-certs/client \
          "$STACK_DATA"/docker \
          "$STACK_DATA"/openchamber/local \
          "$STACK_DATA"/openchamber/cache \
-         "$STACK_DATA"/openchamber/ssh
+         "$STACK_DATA"/openchamber/ssh \
+         "$STACK_DATA"/dagu
 mkdir -p "$AGENT_CONFIG_DIR"/openchamber \
          "$AGENT_CONFIG_DIR"/plans \
          "$AGENT_CONFIG_DIR"/cliproxyapi/auths \
          "$AGENT_CONFIG_DIR"/litellm
 sudo chown -R 1000:1000 "$AGENT_CONFIG_DIR"/openchamber \
          "$AGENT_CONFIG_DIR"/plans \
-         "$STACK_DATA"/openchamber
+         "$STACK_DATA"/openchamber \
+         "$STACK_DATA"/dagu
 sudo chmod 700 "$STACK_DATA"/openchamber/ssh
 ```
 
@@ -42,6 +44,33 @@ The openchamber image runs as uid 1000; its folders must be owned by that uid, o
 6. `docker compose up -d`
 
 Ports are bound to loopback. Optional host ports in `.env`: `OPENCHAMBER_PORT` (default 3001, openchamber), `CPA_PORT` (default 8317, cli-proxy-api API and panel) and `CPA_OAUTH_PORT` (default 54545, cli-proxy-api OAuth callback).
+
+## Automation (Dagu)
+
+Dagu runs scheduled, deterministic jobs. It is off by default (profile `automation`) and needs `DAGU_PASSWORD` in `.env` and `${STACK_DATA}/dagu` (uid 1000, see Setup). DAG files live in `./dagu`, mounted read-only.
+
+```sh
+docker compose --profile automation up -d dagu
+```
+
+The UI is on `127.0.0.1:8090` (`DAGU_PORT`); log in with `DAGU_USER` (default `admin`) and `DAGU_PASSWORD`.
+
+`knowledge-site` (daily at 03:00) builds code graphs, README mind maps and a CodeCharta city for the workspaces, with no LLM. Create the output dir once with `mkdir -m 777 "$WORKSPACES_DIR/.knowledge-site"` (job containers run as different users). Run it by hand:
+
+```sh
+docker compose exec dagu dagu start /dags/knowledge-site.yaml
+```
+
+Outputs land in `${WORKSPACES_DIR}/.knowledge-site`. Override the defaults with `-- REPOS="a b" MAPS="a/README.md" INDEX=path`.
+
+## Knowledge stack
+
+Optional: Anytype notes for the agents, plus telemetry. See [knowledge/README.md](knowledge/README.md) for the services. To wire it into openchamber:
+
+1. `cp examples/compose.knowledge.yaml compose.override.yaml` (git-ignored). It puts `openchamber` on `knowledge-agents` and `docker` on `knowledge-telemetry`; create both networks first with `docker network create --internal`.
+2. Merge `examples/opencode.anytype-mcp.json` into `${AGENT_CONFIG_DIR}/openchamber/opencode/opencode.json`.
+3. Add `ANYTYPE_API_KEY` to `${AGENT_CONFIG_DIR}/secrets.env`.
+4. `mkdir -p "$AGENT_CONFIG_DIR"/openchamber/opencode/skills && cp -r knowledge/skills/anytype-notes "$AGENT_CONFIG_DIR"/openchamber/opencode/skills/`
 
 ## Docker CLI in openchamber
 
@@ -72,6 +101,9 @@ tb sh -c 'cmd1 | cmd2'   # for pipes
 - **Throwaway build containers on a nested daemon.** Builds run in `docker run --rm` containers on a daemon inside a Sysbox container. The `docker` service is not privileged.
 - **TLS on 2376 only, never 2375.** A plain Docker API reachable from a build container could be used to start a container that remounts `.git` writable. Client certs are mounted read-only into `openchamber` only.
 - **`.git` read-only in `tb`.** This stops build and install scripts from rewriting hooks or config. It does not stop the agent itself, which holds the client certs and can talk to the daemon directly.
+- **Docker API on its own network.** Only openchamber and dagu share `docker-api` with the build daemon; litellm and cli-proxy-api can't reach the Docker API.
+- **Dagu holds the dind client certs:** never on `apps`, no tile; jobs are deterministic, no LLM steps.
+- **Never on `apps`.** openchamber, litellm, cli-proxy-api, docker (dind), anytype and dagu never join `apps` and never get `muximux.*` labels.
 - **No toolchains in this repo.** Per-project images or devcontainers are separate, later work.
 - **`create_host_path: false`.** A typo in a path fails at start instead of silently creating an empty folder.
 - **Three keys in compose, plus optional `secrets.env`.** `OPENCHAMBER_UI_PASSWORD`, `LITELLM_MASTER_KEY` and `CPA_API_KEY` live in `.env`. Everything else (such as `COMMANDCODE_API_KEY`) goes in `secrets.env`, which is not tracked in git.
