@@ -3,61 +3,230 @@
 One Compose host that runs four services: `openchamber` (agent UI), `cli-proxy-api` (model provider, "cpa"), `litellm` (model gateway with provider fallback) and `docker` (Docker-in-Docker on Sysbox).
 Builds run in throwaway containers through the `tb` script, not on the host.
 
-## Prerequisites
+## Layout
 
-- Linux host with Docker Engine and Docker Compose 2.24+.
-- Sysbox installed (the `sysbox-runc` runtime).
-- A kernel with idmapped mounts, so uid 1000 maps correctly.
+| Path | What |
+|---|---|
+| `/opt/agent-stack-test` | this repo (`compose.yaml`, `.env`) |
+| `/opt/agent-stack-test/data` | persistent data (`STACK_DATA`) |
+| `/opt/agent-stack-test/data/config` | config: openchamber, plans, cliproxyapi, litellm, `secrets.env` (`AGENT_CONFIG_DIR`) |
+| `/opt/agent-stack-test/workspace` | project checkouts, mounted at the same path in openchamber and docker (`WORKSPACES_DIR`) |
 
-## Setup
+`data/` and `workspace/` are git-ignored.
 
-Every bind mount in `compose.yaml` uses `create_host_path: false`, so create all folders first. First copy `.env.example` to `.env` and edit it (step 1 below), then load it so the folders use your `STACK_DATA` and `AGENT_CONFIG_DIR`.
+## Install on Ubuntu
 
-```sh
+Ubuntu 22.04 or 24.04, amd64 or arm64, run as a normal user with sudo. Run the blocks in order.
+
+### 1. Check the kernel
+
+Sysbox and the uid 1000 mapping need idmapped mounts, kernel 5.12 or newer. Stock 22.04 and 24.04 kernels qualify.
+
+```bash
+uname -r
+```
+
+### 2. Install Docker Engine and Compose
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git openssl jq wget
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker "$USER"
+```
+
+Log out and back in so the `docker` group applies, then check:
+
+```bash
+docker run --rm hello-world
+docker compose version
+```
+
+Compose must be 2.24 or newer.
+
+### 3. Install Sysbox
+
+The installer restarts Docker, so on a server that already runs containers, stop them first.
+
+```bash
+SYSBOX_VERSION=0.7.2
+ARCH=$(dpkg --print-architecture)
+case "$ARCH" in
+  amd64) SYSBOX_SHA=50cde0e1124c2f028792ca66ab6b3949730ec38768dca1ef93d669802275ddd9 ;;
+  arm64) SYSBOX_SHA=b565c1ae4fbd4df4892e771edf121e4308db5b4699402b45768d00cda52ea2e9 ;;
+  *) echo "unsupported arch: $ARCH" >&2; false ;;
+esac
+DEB=sysbox-ce_${SYSBOX_VERSION}.linux_${ARCH}.deb
+wget -O "/tmp/$DEB" "https://github.com/nestybox/sysbox/releases/download/v${SYSBOX_VERSION}/$DEB"
+echo "$SYSBOX_SHA  /tmp/$DEB" | sha256sum -c -
+docker ps -aq | xargs -r docker rm -f
+sudo apt-get install -y "/tmp/$DEB"
+rm "/tmp/$DEB"
+systemctl is-active sysbox
+docker info --format '{{json .Runtimes}}' | grep -o sysbox-runc
+```
+
+The last two lines must print `active` and `sysbox-runc`.
+
+### 4. Clone the repo
+
+```bash
+sudo mkdir -p /opt/agent-stack-test
+sudo chown "$USER":"$USER" /opt/agent-stack-test
+git clone https://github.com/Thewuuryar/agent-stack.git /opt/agent-stack-test
+cd /opt/agent-stack-test
+```
+
+All later blocks run from `/opt/agent-stack-test`.
+
+### 5. Create .env
+
+The paths in `.env.example` already point at the layout above. This block fills the four secrets with random values.
+
+```bash
+cp .env.example .env
+chmod 600 .env
+for key in OPENCHAMBER_UI_PASSWORD LITELLM_MASTER_KEY CPA_API_KEY DAGU_PASSWORD; do
+  sed -i "s|^$key=.*|$key=$(openssl rand -hex 24)|" .env
+done
+grep -E '^(OPENCHAMBER_UI_PASSWORD|DAGU_PASSWORD)=' .env
+```
+
+The last line prints the UI passwords; keep them. Optional ports (`OPENCHAMBER_PORT`, `CPA_PORT`, `CPA_OAUTH_PORT`, `DAGU_PORT`) are commented in `.env`.
+
+### 6. Create the folders
+
+Every bind mount uses `create_host_path: false`, so the folders must exist. openchamber and dagu run as uid 1000, so their folders and the workspace belong to that uid, or the container exits with `EACCES` and restarts in a loop.
+
+```bash
 set -a; . ./.env; set +a
 mkdir -p "$STACK_DATA"/docker-certs/client \
          "$STACK_DATA"/docker \
-         "$STACK_DATA"/openchamber/local \
+         "$STACK_DATA"/openchamber/local/bin \
          "$STACK_DATA"/openchamber/cache \
          "$STACK_DATA"/openchamber/ssh \
-         "$STACK_DATA"/dagu
-mkdir -p "$AGENT_CONFIG_DIR"/openchamber \
+         "$STACK_DATA"/dagu \
+         "$AGENT_CONFIG_DIR"/openchamber \
          "$AGENT_CONFIG_DIR"/plans \
          "$AGENT_CONFIG_DIR"/cliproxyapi/auths \
-         "$AGENT_CONFIG_DIR"/litellm
+         "$AGENT_CONFIG_DIR"/litellm \
+         "$WORKSPACES_DIR"
 sudo chown -R 1000:1000 "$AGENT_CONFIG_DIR"/openchamber \
          "$AGENT_CONFIG_DIR"/plans \
          "$STACK_DATA"/openchamber \
-         "$STACK_DATA"/dagu
+         "$STACK_DATA"/dagu \
+         "$WORKSPACES_DIR"
 sudo chmod 700 "$STACK_DATA"/openchamber/ssh
 ```
 
-The openchamber image runs as uid 1000; its folders must be owned by that uid, or the container exits with `EACCES` and restarts in a loop.
+### 7. Configure cli-proxy-api
 
-`WORKSPACES_DIR` must also exist. It is mounted at the same path in `openchamber` and `docker`.
+A minimal config that accepts `CPA_API_KEY` (litellm sends it). Add provider logins and API keys afterwards, following the [CLIProxyAPI docs](https://github.com/router-for-me/CLIProxyAPI) and its `config.example.yaml`; OAuth logins are saved in `data/config/cliproxyapi/auths`.
 
-1. `cp .env.example .env`, then edit it (do this before the `mkdir` block above): `OPENCHAMBER_UI_PASSWORD`, `LITELLM_MASTER_KEY`, `CPA_API_KEY`, `STACK_DATA`, `AGENT_CONFIG_DIR`, `WORKSPACES_DIR`.
-2. Create `${AGENT_CONFIG_DIR}/cliproxyapi/config.yaml` yourself, following the cli-proxy-api documentation. It must exist before start, because compose will not create it.
-3. `cp examples/litellm/config.yaml "$AGENT_CONFIG_DIR"/litellm/` and replace the placeholder model names, ids and base URL.
-4. Optional: `${AGENT_CONFIG_DIR}/secrets.env` is loaded by `openchamber` and `litellm` if present. Put provider keys there, for example `COMMANDCODE_API_KEY`, which the example litellm config reads.
-5. Run `bin/preflight` after loading `.env`; it must print `ok`.
-6. `docker compose up -d`
+```bash
+cat > "$AGENT_CONFIG_DIR"/cliproxyapi/config.yaml <<EOF
+config-version: 8
+server:
+  port: 8317
+access:
+  api-keys:
+    - "$CPA_API_KEY"
+EOF
+chmod 600 "$AGENT_CONFIG_DIR"/cliproxyapi/config.yaml
+```
 
-Ports are bound to loopback. Optional host ports in `.env`: `OPENCHAMBER_PORT` (default 3001, openchamber), `CPA_PORT` (default 8317, cli-proxy-api API and panel) and `CPA_OAUTH_PORT` (default 54545, cli-proxy-api OAuth callback).
+### 8. Configure litellm
+
+Copy the example, then replace the placeholder model names, ids and base URL.
+
+```bash
+cp examples/litellm/config.yaml "$AGENT_CONFIG_DIR"/litellm/config.yaml
+${EDITOR:-nano} "$AGENT_CONFIG_DIR"/litellm/config.yaml
+```
+
+### 9. Provider keys (optional)
+
+`openchamber` and `litellm` load `data/config/secrets.env` if it exists. Put provider keys there, one `NAME=value` per line, for example `COMMANDCODE_API_KEY`, which the example litellm config reads.
+
+```bash
+install -m 600 /dev/null "$AGENT_CONFIG_DIR"/secrets.env
+${EDITOR:-nano} "$AGENT_CONFIG_DIR"/secrets.env
+```
+
+### 10. Start
+
+```bash
+bin/preflight
+docker compose pull
+docker compose up -d
+docker compose ps
+```
+
+`bin/preflight` must print `ok`. All four services should show `running`.
+
+### 11. Docker CLI and tb in openchamber
+
+The openchamber image has no Docker CLI. This puts the static client and `tb` in `data/openchamber/local/bin`, which is `~/.local/bin` in the container, so they survive restarts.
+
+```bash
+DOCKER_CLI_VERSION=29.10.1
+curl -fsSL "https://download.docker.com/linux/static/stable/$(uname -m)/docker-${DOCKER_CLI_VERSION}.tgz" | tar -xz -C /tmp docker/docker
+sudo install -o 1000 -g 1000 -m 755 /tmp/docker/docker "$STACK_DATA"/openchamber/local/bin/docker
+sudo install -o 1000 -g 1000 -m 755 bin/tb "$STACK_DATA"/openchamber/local/bin/tb
+rm -rf /tmp/docker
+```
+
+### 12. Check the deploy
+
+```bash
+docker compose exec openchamber sh -c 'export PATH="$HOME/.local/bin:$PATH"; docker version'
+docker compose exec -w "$WORKSPACES_DIR" openchamber sh -c 'export PATH="$HOME/.local/bin:$PATH"; git init -q tb-check && cd tb-check && echo alpine > .tb && tb touch x && ls -n x'
+sudo rm -rf "$WORKSPACES_DIR"/tb-check
+git status --short
+```
+
+`docker version` shows a Server section (TLS to the nested daemon works). `ls -n x` shows uid 1000. `git status --short` prints nothing (data and workspace are ignored). Still a manual check: litellm switches to the cpa model when goat returns its quota error.
+
+### 13. Open the UI
+
+Ports are bound to 127.0.0.1 only. From your own machine (replace `<user>@<server>`):
+
+```bash
+ssh -L 3001:127.0.0.1:3001 <user>@<server>
+```
+
+Then open <http://localhost:3001> and log in with `OPENCHAMBER_UI_PASSWORD`. Reach the cli-proxy-api panel on `CPA_PORT` (8317) the same way.
 
 ## Automation (Dagu)
 
-Dagu runs scheduled, deterministic jobs. It is off by default (profile `automation`) and needs `DAGU_PASSWORD` in `.env` and `${STACK_DATA}/dagu` (uid 1000, see Setup). DAG files live in `./dagu`, mounted read-only.
+Dagu runs scheduled, deterministic jobs. It is off by default (profile `automation`). `DAGU_PASSWORD` is already set by step 5, and `${STACK_DATA}/dagu` (uid 1000) by step 6. DAG files live in `./dagu`, mounted read-only.
 
-```sh
+`knowledge-site` (daily at 03:00) builds code graphs, README mind maps and a CodeCharta city for the workspaces, with no LLM. Create the output dir once (job containers run as different users), then start Dagu:
+
+```bash
+cd /opt/agent-stack-test
+set -a; . ./.env; set +a
+sudo mkdir -m 777 "$WORKSPACES_DIR"/.knowledge-site
 docker compose --profile automation up -d dagu
 ```
 
 The UI is on `127.0.0.1:8090` (`DAGU_PORT`); log in with `DAGU_USER` (default `admin`) and `DAGU_PASSWORD`.
 
-`knowledge-site` (daily at 03:00) builds code graphs, README mind maps and a CodeCharta city for the workspaces, with no LLM. Create the output dir once with `mkdir -m 777 "$WORKSPACES_DIR/.knowledge-site"` (job containers run as different users). Run it by hand:
+Run the job by hand:
 
-```sh
+```bash
 docker compose exec dagu dagu start /dags/knowledge-site.yaml
 ```
 
@@ -65,22 +234,22 @@ Outputs land in `${WORKSPACES_DIR}/.knowledge-site`. Override the defaults with 
 
 ## Knowledge stack
 
-Optional: Anytype notes for the agents, plus telemetry. See [knowledge/README.md](knowledge/README.md) for the services. To wire it into openchamber:
+Optional: Anytype notes for the agents, plus telemetry. See [knowledge/README.md](knowledge/README.md) for the services. In `knowledge/.env`, `WORKSPACES_DIR` must be `/opt/agent-stack-test/workspace` (the example already has it). To wire it into openchamber, run from `/opt/agent-stack-test` with `.env` loaded:
 
-1. `cp examples/compose.knowledge.yaml compose.override.yaml` (git-ignored). It puts `openchamber` on `knowledge-agents` and `docker` on `knowledge-telemetry`; create both networks first with `docker network create --internal`.
-2. Merge `examples/opencode.anytype-mcp.json` into `${AGENT_CONFIG_DIR}/openchamber/opencode/opencode.json`.
-3. Add `ANYTYPE_API_KEY` to `${AGENT_CONFIG_DIR}/secrets.env`.
-4. `mkdir -p "$AGENT_CONFIG_DIR"/openchamber/opencode/skills && cp -r knowledge/skills/anytype-notes "$AGENT_CONFIG_DIR"/openchamber/opencode/skills/`
+```bash
+docker network create --internal knowledge-agents
+docker network create --internal knowledge-telemetry
+cp examples/compose.knowledge.yaml compose.override.yaml
+sudo install -d -o 1000 -g 1000 "$AGENT_CONFIG_DIR"/openchamber/opencode/skills
+sudo cp -r knowledge/skills/anytype-notes "$AGENT_CONFIG_DIR"/openchamber/opencode/skills/
+sudo chown -R 1000:1000 "$AGENT_CONFIG_DIR"/openchamber/opencode
+docker compose up -d
+```
 
-## Docker CLI in openchamber
+`compose.override.yaml` is git-ignored. It puts `openchamber` on `knowledge-agents` and `docker` on `knowledge-telemetry`. Then, by hand:
 
-The openchamber image has no Docker CLI. Install the static client once, from inside the openchamber container:
-
-1. Download a 29.x tarball for your architecture from <https://download.docker.com/linux/static/stable/x86_64/> (pick the arch directory, then the 29.x file).
-2. Extract the `docker` binary into `~/.local/bin`.
-3. Copy `bin/tb` from this repo into `~/.local/bin`.
-
-This survives restarts because the `openchamber/local` mount covers `~/.local`.
+- Merge `examples/opencode.anytype-mcp.json` into `data/config/openchamber/opencode/opencode.json`.
+- Add `ANYTYPE_API_KEY` to `data/config/secrets.env`.
 
 ## Using tb
 
@@ -110,15 +279,6 @@ tb sh -c 'cmd1 | cmd2'   # for pipes
 - **Ports on 127.0.0.1 only.** The host port is configurable, the loopback address is not. Reach the stack remotely through a host VPN or tunnel.
 - **gVisor later, not Kata.** The openchamber container has no `/dev/kvm`, which Kata needs.
 - **Out of scope:** per-session containers, queues, Coder, Dagger.
-
-## Deploy checks
-
-Not yet run; do these after the first `docker compose up -d`.
-
-- The `docker` service starts without `--privileged`.
-- `docker version` from inside openchamber works over TLS.
-- `tb touch x && ls -n x` shows uid 1000 on the host.
-- litellm switches to the cpa model when goat returns its quota error.
 
 ## License
 
