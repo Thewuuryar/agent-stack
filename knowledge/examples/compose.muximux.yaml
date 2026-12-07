@@ -1,0 +1,45 @@
+# Opt-in Muximux tiles for the knowledge stack. Copy to the git-ignored
+# knowledge/compose.override.yaml; compose then picks it up automatically.
+# Needs the external `apps` network (the one Muximux is on).
+
+x-tile: &tile
+  muximux.app.enabled: "true"
+  muximux.app.group: Explore
+  muximux.app.proxy: "true"
+
+networks:
+  apps:
+    external: true
+
+services:
+  graphify-viewer:
+    networks: [apps]
+    labels:
+      <<: *tile
+      muximux.app.id: knowledge-site
+      muximux.app.name: Code maps
+      muximux.app.port: "8080"
+
+  codecharta:
+    networks: [apps]
+    labels:
+      <<: *tile
+      muximux.app.id: codecharta
+      muximux.app.name: CodeCharta
+      muximux.app.port: "80"
+
+  openobserve:
+    networks: [apps]
+    labels:
+      <<: *tile
+      muximux.app.id: openobserve
+      muximux.app.name: OpenObserve
+      muximux.app.port: "5080"
+
+  sourcebot-gate:
+    networks: [apps]
+    labels:
+      <<: *tile
+      muximux.app.id: sourcebot
+      muximux.app.name: Sourcebot
+      muximux.app.port: "8080"
