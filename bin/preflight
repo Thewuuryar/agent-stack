@@ -2,7 +2,7 @@
 # preflight: check the bind-mounted host folders exist and belong to the image user.
 set -eu
 
-data=${STACK_DATA:-/opt/agent-stack}
+data=${STACK_DATA:-/opt/agent-stack-test/data}
 config=${AGENT_CONFIG_DIR:-$data/config}
 want=${OC_UID:-1000}
 bad=0

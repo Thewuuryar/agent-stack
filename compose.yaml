@@ -16,12 +16,12 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
       CPA_API_KEY: ${CPA_API_KEY:-}
     env_file:
-      - path: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/secrets.env
+      - path: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/secrets.env
         required: false
     volumes:
       # Client certs for the dind API; read-only, mounted into openchamber only.
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack}/docker-certs/client
+        source: ${STACK_DATA:-/opt/agent-stack-test/data}/docker-certs/client
         target: /certs/client
         read_only: true
         bind:
@@ -33,28 +33,28 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/openchamber
+        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/openchamber
         target: /home/openchamber/.config
         bind:
           create_host_path: false
       - type: bind
-        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/plans
+        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/plans
         target: /home/openchamber/.opencode/plan
         bind:
           create_host_path: false
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack}/openchamber/local
+        source: ${STACK_DATA:-/opt/agent-stack-test/data}/openchamber/local
         target: /home/openchamber/.local
         bind:
           create_host_path: false
       # /home/openchamber is root-owned; plugin installs need a writable cache.
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack}/openchamber/cache
+        source: ${STACK_DATA:-/opt/agent-stack-test/data}/openchamber/cache
         target: /home/openchamber/.cache
         bind:
           create_host_path: false
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack}/openchamber/ssh
+        source: ${STACK_DATA:-/opt/agent-stack-test/data}/openchamber/ssh
         target: /home/openchamber/.ssh
         bind:
           create_host_path: false
@@ -77,13 +77,13 @@ services:
       CPA_API_KEY: ${CPA_API_KEY:-}
     volumes:
       - type: bind
-        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/cliproxyapi/config.yaml
+        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/cliproxyapi/config.yaml
         target: /CLIProxyAPI/config.yaml
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/cliproxyapi/auths
+        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/cliproxyapi/auths
         target: /root/.cli-proxy-api
         bind:
           create_host_path: false
@@ -96,11 +96,11 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
       CPA_API_KEY: ${CPA_API_KEY:-}
     env_file:
-      - path: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/secrets.env
+      - path: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/secrets.env
         required: false
     volumes:
       - type: bind
-        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack}/config}/litellm
+        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/litellm
         target: /app/config
         read_only: true
         bind:
@@ -119,12 +119,12 @@ services:
       DOCKER_TLS_CERTDIR: /certs
     volumes:
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack}/docker-certs
+        source: ${STACK_DATA:-/opt/agent-stack-test/data}/docker-certs
         target: /certs
         bind:
           create_host_path: false
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack}/docker
+        source: ${STACK_DATA:-/opt/agent-stack-test/data}/docker
         target: /var/lib/docker
         bind:
           create_host_path: false
@@ -153,7 +153,7 @@ services:
       WORKSPACES_DIR: ${WORKSPACES_DIR:?set WORKSPACES_DIR}
     volumes:
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack}/docker-certs/client
+        source: ${STACK_DATA:-/opt/agent-stack-test/data}/docker-certs/client
         target: /certs/client
         read_only: true
         bind:
@@ -165,7 +165,7 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack}/dagu
+        source: ${STACK_DATA:-/opt/agent-stack-test/data}/dagu
         target: /var/lib/dagu
         bind:
           create_host_path: false
