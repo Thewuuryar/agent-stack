@@ -3,7 +3,7 @@
 set -eu
 
 # Services that get a Muximux tile in examples/compose.muximux.yaml.
-TILES="graphify-viewer codecharta openobserve sourcebot-gate"
+TILES="graphify-viewer codecharta openobserve sourcebot"
 # Services allowed to publish a host port: web UIs only, on loopback.
 UI_SERVICES="graphify-viewer codecharta openobserve sourcebot"
 
@@ -38,13 +38,12 @@ out=$(printf '%s' "$cfg" | jq -r --arg uis "$UI_SERVICES" '
 [ -z "$out" ] || fail="$fail$out
 "
 
-# Sourcebot, Postgres and Redis sit on sourcebot-internal and nothing else, in both renders.
+# Sourcebot's datastores are reachable only from the default network, never the host.
 for c in "$cfg" "$cfg_mux"; do
   out=$(printf '%s' "$c" | jq -r '
-    ["sourcebot", "postgres", "redis"][] as $s
-    | (.services[$s].networks // {} | keys) as $nets
-    | select($nets != ["sourcebot-internal"])
-    | "\($s): networks [\($nets | join(","))], want [sourcebot-internal]"
+    ["postgres", "redis"][] as $s
+    | select((.services[$s].ports // []) | length > 0)
+    | "\($s): publishes a port, want none"
   ')
   [ -z "$out" ] || fail="$fail$out
 "

@@ -1,7 +1,6 @@
 #!/bin/sh
-# Brings up the web services and probes them: the UIs on their host loopback
-# ports, the Sourcebot gate over the apps network. Needs Docker; meant for CI.
-# Run from knowledge/.
+# Brings up the web services and probes them on their host loopback ports.
+# Needs Docker; meant for CI. Run from knowledge/.
 set -eu
 
 # STACK_DATA and WORKSPACES_DIR come from .env.
@@ -32,7 +31,7 @@ chmod a+r "$WORKSPACES_DIR/.knowledge-site/hello.txt"
 
 trap 'compose down' EXIT
 
-compose up -d graphify-viewer codecharta openobserve sourcebot sourcebot-gate postgres redis
+compose up -d graphify-viewer codecharta openobserve sourcebot postgres redis
 
 # UIs answer on 127.0.0.1:<published port> from the host.
 site_port=${KNOWLEDGE_SITE_PORT:-8380}
@@ -51,14 +50,13 @@ for url in \
   echo "smoke: $url ok"
 done
 
-url=http://sourcebot-gate:8080/
+url=http://127.0.0.1:${SOURCEBOT_PORT:-8383}/
 ok=
 i=0
 while [ "$i" -lt 30 ]; do
-  # Any HTTP status below 500 counts; wget exits non-zero on 4xx, so parse stderr.
-  status=$(docker run --rm --network apps caddy:2.11.9-alpine wget -S --spider "$url" 2>&1 \
-    | sed -n 's|^ *HTTP/[0-9.]* \([0-9][0-9]*\).*|\1|p' | tail -n 1) || status=
-  if [ -n "$status" ] && [ "$status" -lt 500 ]; then
+  # Any HTTP status below 500 counts.
+  status=$(curl -s -o /dev/null -w '%{http_code}' "$url") || status=
+  if [ -n "$status" ] && [ "$status" != 000 ] && [ "$status" -lt 500 ]; then
     ok=1
     break
   fi

@@ -9,9 +9,6 @@ networks:
     external: true
   knowledge-telemetry:
     external: true
-  # No route out: Sourcebot, Postgres and Redis live here; only the gate bridges.
-  sourcebot-internal:
-    internal: true
 
 services:
   graphify-viewer:
@@ -58,6 +55,7 @@ services:
     image: ghcr.io/sourcebot-dev/sourcebot:v6.1.4
     user: sourcebot
     restart: unless-stopped
+    ports: ["127.0.0.1:${SOURCEBOT_PORT:-8383}:3000"]
     environment:
       CONFIG_PATH: /config/config.json
       AUTH_URL: ${SOURCEBOT_AUTH_URL:?}
@@ -83,8 +81,6 @@ services:
         target: /data
         bind:
           create_host_path: false
-    networks:
-      - sourcebot-internal
     depends_on:
       postgres:
         condition: service_healthy
@@ -109,8 +105,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-    networks:
-      - sourcebot-internal
 
   redis:
     image: redis:8.4-alpine
@@ -126,8 +120,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-    networks:
-      - sourcebot-internal
 
   # Headless Anytype API for agents. Not a web UI: no tile, not on apps. The
   # default network is only for Anytype's own cloud sync.
@@ -148,18 +140,3 @@ services:
     networks:
       - default
       - knowledge-agents
-
-  # Only way in: proxies to Sourcebot and sets a CSP so the page talks to itself.
-  sourcebot-gate:
-    image: caddy:2.11.9-alpine
-    restart: unless-stopped
-    volumes:
-      - type: bind
-        source: ./sourcebot-gate
-        target: /etc/caddy
-        read_only: true
-        bind:
-          create_host_path: false
-    networks:
-      - default
-      - sourcebot-internal

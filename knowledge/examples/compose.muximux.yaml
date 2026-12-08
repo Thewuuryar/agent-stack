@@ -36,10 +36,10 @@ services:
       muximux.app.name: OpenObserve
       muximux.app.port: "5080"
 
-  sourcebot-gate:
+  sourcebot:
     networks: [apps]
     labels:
       <<: *tile
       muximux.app.id: sourcebot
       muximux.app.name: Sourcebot
-      muximux.app.port: "8080"
+      muximux.app.port: "3000"
