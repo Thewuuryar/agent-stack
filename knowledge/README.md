@@ -22,12 +22,12 @@ No ports are published. When you opt in (see Muximux tiles), 4 tiles appear unde
 Every bind mount uses `create_host_path: false`, so create the folders first.
 
 1. `cp .env.example .env` and edit it. The OpenObserve password needs 8-128 characters with a lower-case letter, an upper-case letter, a digit and a special character. Generate the Sourcebot secrets with the commands in `.env.example`. `SOURCEBOT_AUTH_URL` must be the real URL of the tile, and a valid URL.
-2. Create the networks and folders:
+2. Create the folders:
+
+The networks come from the agent stack; start it first.
 
 ```sh
 set -a; . ./.env; set +a
-docker network create --internal knowledge-agents
-docker network create --internal knowledge-telemetry
 sudo mkdir -p "$STACK_DATA"/anytype \
               "$STACK_DATA"/sourcebot \
               "$STACK_DATA"/sourcebot-postgres \
