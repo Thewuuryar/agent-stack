@@ -1,7 +1,8 @@
 name: knowledge
 
-# Knowledge stack: local-only web services. No ports are published; tiles are
-# opt-in via examples/compose.muximux.yaml.
+# Knowledge stack. Web UIs publish a host loopback port for `tailscale serve`;
+# tiles are opt-in via examples/compose.muximux.yaml. Agents' MCP servers and
+# Anytype publish no ports.
 
 networks:
   knowledge-agents:
@@ -17,6 +18,7 @@ services:
     image: caddy:2.11.9-alpine
     command: ["caddy", "file-server", "--root", "/srv", "--listen", ":8080", "--browse"]
     restart: unless-stopped
+    ports: ["127.0.0.1:${KNOWLEDGE_SITE_PORT:-8380}:8080"]
     read_only: true
     cap_drop: [ALL]
     tmpfs: [/data, /config]
@@ -31,10 +33,12 @@ services:
   codecharta:
     image: codecharta/codecharta-visualization:2.11.0
     restart: unless-stopped
+    ports: ["127.0.0.1:${CODECHARTA_PORT:-8381}:80"]
 
   openobserve:
     image: openobserve/openobserve:v1.2.0
     restart: unless-stopped
+    ports: ["127.0.0.1:${OPENOBSERVE_PORT:-8382}:5080"]
     environment:
       ZO_DATA_DIR: /data
       ZO_TELEMETRY: "false"

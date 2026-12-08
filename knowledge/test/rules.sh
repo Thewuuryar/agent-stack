@@ -4,6 +4,8 @@ set -eu
 
 # Services that get a Muximux tile in examples/compose.muximux.yaml.
 TILES="graphify-viewer codecharta openobserve sourcebot-gate"
+# Services allowed to publish a host port: web UIs only, on loopback.
+UI_SERVICES="graphify-viewer codecharta openobserve sourcebot"
 
 # Use .env when present, else the example values (required vars must be set).
 env_file=.env
@@ -14,12 +16,19 @@ cfg_mux=$(docker compose --env-file "$env_file" -f compose.yaml -f examples/comp
 
 fail=
 
-# Base render: no ports, no muximux labels, no apps network; images pinned.
-out=$(printf '%s' "$cfg" | jq -r '
+# Base render: every port on 127.0.0.1 and only UI services publish one, no
+# muximux labels, no apps network; images pinned.
+out=$(printf '%s' "$cfg" | jq -r --arg uis "$UI_SERVICES" '
   .services | to_entries[] | .key as $s | .value as $v
   | ($v.networks // {} | keys) as $nets
+  | ($uis | split(" ")) as $ui
   | (
-      (select($v.ports // [] | length > 0) | "\($s): publishes ports"),
+      (($v.ports // [])[] as $p
+        | (select($p.host_ip != "127.0.0.1")
+            | "\($s): port \($p.published) on host_ip \($p.host_ip // "(none)"), want 127.0.0.1"),
+          (select($ui | index($s) | not)
+            | "\($s): publishes port \($p.published), not a UI service")
+      ),
       ($v.labels // {} | keys[] | select(startswith("muximux.")) | "\($s): has label \(.)"),
       (select($nets | index("apps")) | "\($s): is on network apps"),
       (select(($v.image // "") | test(":[^:/@]+$") | not) | "\($s): image \($v.image // "(none)") has no tag"),
