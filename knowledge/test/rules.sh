@@ -58,6 +58,20 @@ out=$(printf '%s' "$cfg" | jq -r '
 [ -z "$out" ] || fail="$fail$out
 "
 
+# Graphify MCP: knowledge-agents only, no host port.
+out=$(printf '%s' "$cfg" | jq -r '
+  .services."graphify-mcp" as $s
+  | ($s.networks // {} | keys) as $nets
+  | (
+      (select($nets != ["knowledge-agents"])
+        | "graphify-mcp: networks [\($nets | join(","))], want [knowledge-agents]"),
+      (select((($s.ports // []) | length) > 0)
+        | "graphify-mcp: publishes a port, want none")
+    )
+')
+[ -z "$out" ] || fail="$fail$out
+"
+
 # Muximux render: services with a muximux label = services on apps = TILES.
 out=$(printf '%s' "$cfg_mux" | jq -r --arg tiles "$TILES" '
   def names(f): [.services | to_entries[] | select(f) | .key] | sort;

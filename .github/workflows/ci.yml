@@ -51,6 +51,8 @@ jobs:
         run: sh test/rules.sh
       - name: anytype image
         run: docker compose build anytype && docker run --rm knowledge-anytype:0.5.4 anytype --version | grep -F 0.5.4
+      - name: graphify-mcp image
+        run: docker compose build graphify-mcp && docker run --rm knowledge-graphify-mcp:0.9.128 graphify-mcp --help | grep -F -- --transport
       - uses: actions/setup-node@v6
         with:
           node-version: 24

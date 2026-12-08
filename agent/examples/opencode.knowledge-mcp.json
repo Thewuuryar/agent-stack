@@ -1,0 +1,14 @@
+{
+  "mcp": {
+    "servers": {
+      "graphify": {
+        "type": "remote",
+        "url": "http://graphify-mcp:8080/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:GRAPHIFY_API_KEY}"
+        }
+      }
+    }
+  }
+}

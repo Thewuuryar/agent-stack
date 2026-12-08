@@ -140,3 +140,19 @@ services:
     networks:
       - default
       - knowledge-agents
+
+  # Graphify MCP server for agents, read-only over the generated graph. Agents
+  # only: no port, no tile, no default network.
+  graphify-mcp:
+    build: ./graphify-mcp
+    image: knowledge-graphify-mcp:0.9.128
+    command: ["graphify-mcp", "/graphs/_all/graph.json", "--transport", "http", "--host", "0.0.0.0", "--port", "8080", "--path", "/mcp"]
+    restart: unless-stopped
+    environment:
+      GRAPHIFY_API_KEY: ${GRAPHIFY_API_KEY:-}
+    read_only: true
+    cap_drop: [ALL]
+    volumes:
+      - ${WORKSPACES_DIR:?set WORKSPACES_DIR}/.knowledge-site/graphify:/graphs:ro
+    networks:
+      - knowledge-agents
