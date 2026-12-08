@@ -16,6 +16,8 @@ Builds run in throwaway containers through the `tb` script, not on the host.
 
 ## Agent stack
 
+Architecture: [docs/agent-stack.md](docs/agent-stack.md).
+
 ### Install on Ubuntu
 
 Ubuntu 22.04 or 24.04, amd64 or arm64, run as a normal user with sudo. Run the blocks in order.
@@ -266,6 +268,8 @@ tb sh -c 'cmd1 | cmd2'   # for pipes
 ## Knowledge stack
 
 Optional second stack: local web services for reading code and notes, code search, telemetry, and MCP servers for the agents. It deploys on its own from `knowledge/` and reuses the agent stack's networks.
+
+Architecture: [docs/knowledge-stack.md](docs/knowledge-stack.md).
 
 ### What's in it
 
@@ -546,7 +550,7 @@ CI also runs each image (`anytype --version`, `graphify-mcp --help`, `code-revie
 
 The knowledge stack keeps Sourcebot search-only, with its own Postgres and Redis; the four web UIs publish loopback ports for `tailscale serve`; the MCP servers are agents-only on `knowledge-agents` with no ports and no tiles; images are pinned; OpenObserve telemetry is off (`ZO_TELEMETRY=false`); and nothing scheduled has an LLM step (Dagu jobs are deterministic).
 
-Per-stack architecture docs: `docs/agent-stack.md` and `docs/knowledge-stack.md`.
+Per-stack architecture docs: [docs/agent-stack.md](docs/agent-stack.md) and [docs/knowledge-stack.md](docs/knowledge-stack.md).
 
 ## License
 
