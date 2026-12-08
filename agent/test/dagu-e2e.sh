@@ -23,9 +23,9 @@ docker run --rm \
 	--user 0:0 \
 	--entrypoint /usr/local/bin/tini \
 	ghcr.io/dagucloud/dagu:2.28.1 \
-	-g -- dagu start /dags/knowledge-site.yaml -- REPOS=sample MAPS=sample/README.md
+	-g -- dagu start /dags/knowledge-site.yaml -- REPOS="sample sample2" MAPS=sample/README.md
 
-for f in graphify/sample/graph.html markmap/sample-README.md.html codecharta/sample.cc.json index.html; do
+for f in graphify/sample/graph.html graphify/sample/callflow.html graphify/_all/graph.json markmap/sample-README.md.html codecharta/sample.cc.json index.html; do
 	test -s "$ws/.knowledge-site/$f" || {
 		echo "FAIL: missing or empty $f" >&2
 		exit 1
