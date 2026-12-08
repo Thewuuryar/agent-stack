@@ -61,6 +61,7 @@ services:
     networks:
       - default
       - docker-api
+      - knowledge-agents
     depends_on:
       - docker
       - cli-proxy-api
@@ -115,6 +116,7 @@ services:
     runtime: sysbox-runc
     networks:
       - docker-api
+      - knowledge-telemetry
     environment:
       DOCKER_TLS_CERTDIR: /certs
     volumes:
@@ -175,7 +177,13 @@ services:
       - docker
     restart: unless-stopped
 
-# Not internal: the build daemon pulls images. Only openchamber and the daemon join docker-api.
+# knowledge-* have fixed names; knowledge/compose.yaml joins them as external.
 networks:
   default: {}
   docker-api: {}
+  knowledge-agents:
+    name: knowledge-agents
+    internal: true
+  knowledge-telemetry:
+    name: knowledge-telemetry
+    internal: true

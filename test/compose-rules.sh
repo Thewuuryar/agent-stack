@@ -6,15 +6,14 @@ set -eu
 env_file=.env
 [ -f "$env_file" ] || env_file=.env.example
 
-# Default render, the automation profile (adds dagu), and the knowledge override.
+# Default render and the automation profile (adds dagu).
 cfg=$(docker compose --env-file "$env_file" config --format json)
 cfg_auto=$(docker compose --env-file "$env_file" --profile automation config --format json)
-cfg_know=$(docker compose --env-file "$env_file" -f compose.yaml -f examples/compose.knowledge.yaml config --format json)
 
 # In compose JSON, `networks` is an object keyed by network name; a service
 # without explicit networks appears under `default`.
 fail=
-for c in "$cfg" "$cfg_auto" "$cfg_know"; do
+for c in "$cfg" "$cfg_auto"; do
   out=$(printf '%s' "$c" | jq -r '
     .services | to_entries[] | .key as $s | .value as $v
     | ($v.networks // {} | keys) as $nets
@@ -38,8 +37,8 @@ out=$(printf '%s' "$cfg_auto" | jq -r '
 [ -z "$out" ] || fail="$fail$out
 "
 
-# With the knowledge override, openchamber and docker gain one network each.
-out=$(printf '%s' "$cfg_know" | jq -r '
+# openchamber and docker each join one knowledge network.
+out=$(printf '%s' "$cfg" | jq -r '
   (.services.openchamber.networks // {} | keys) as $o
   | (.services.docker.networks // {} | keys) as $d
   | (
