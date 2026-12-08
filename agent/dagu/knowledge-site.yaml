@@ -28,6 +28,22 @@ steps:
       shell: ["sh"]
       command: "set -e; pip install --no-cache-dir graphifyy==0.9.128 && for r in $REPOS; do mkdir -p /out/graphify/$r && GRAPHIFY_OUT=/out/graphify/$r graphify update /ws/$r --force && (cd /out/graphify/$r && graphify export wiki --graph /out/graphify/$r/graph.json && graphify export callflow-html --graph /out/graphify/$r/graph.json --output /out/graphify/$r/callflow.html); done && mkdir -p /out/graphify/_all && set -- $(for r in $REPOS; do echo /out/graphify/$r/graph.json; done) && if [ $# -ge 2 ]; then graphify merge-graphs \"$@\" --out /out/graphify/_all/graph.json; else cp \"$1\" /out/graphify/_all/graph.json; fi && cd /out/graphify/_all && graphify export html --graph /out/graphify/_all/graph.json"
 
+  - id: code-review-graph
+    depends: graphify
+    action: docker.run
+    with:
+      image: python:3.13.18-slim
+      pull: missing
+      auto_remove: true
+      volumes:
+        - ${WORKSPACES_DIR}:/ws:ro
+        - ${OUT}:/out
+      container:
+        Env:
+          - REPOS=${params.REPOS}
+      shell: ["sh"]
+      command: "set -e; pip install --no-cache-dir code-review-graph==2.4.0 && for r in $REPOS; do mkdir -p /out/crg-data/$r /out/crg/$r && (cd /ws/$r && CRG_DATA_DIR=/out/crg-data/$r code-review-graph build && CRG_DATA_DIR=/out/crg-data/$r code-review-graph visualize --format html) && cp /out/crg-data/$r/graph.html /out/crg/$r/graph.html && cp /out/crg-data/$r/d3.v7.min.js /out/crg/$r/d3.v7.min.js; done"
+
   - id: markmap
     depends: graphify
     action: docker.run
