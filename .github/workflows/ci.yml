@@ -78,6 +78,19 @@ jobs:
       - name: smoke test
         run: sh test/smoke.sh
 
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: shellcheck
+        run: shellcheck scripts/*.sh
+      - name: service map
+        run: sh scripts/gen-service-map.sh
+      - name: service map is current
+        run: git diff --exit-code docs/
+      - name: diagram names
+        run: sh scripts/check-diagram-names.sh
+
   gitleaks:
     runs-on: ubuntu-latest
     steps:
