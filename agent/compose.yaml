@@ -1,6 +1,5 @@
 # Requires Docker Compose 2.24+ (env_file with `required: false`).
-# Data lives under ${STACK_DATA}; config lives under ${AGENT_CONFIG_DIR}
-# (defaults to ${STACK_DATA}/config). Bind sources are never auto-created.
+# Data lives under ${STACK_DATA}, config under ${AGENT_CONFIG_DIR}; both are required (see .env.example).
 
 services:
   openchamber:
@@ -16,12 +15,12 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
       CPA_API_KEY: ${CPA_API_KEY:-}
     env_file:
-      - path: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/secrets.env
+      - path: ${AGENT_CONFIG_DIR:?set AGENT_CONFIG_DIR}/secrets.env
         required: false
     volumes:
       # Client certs for the dind API; read-only, mounted into openchamber only.
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack-test/data}/docker-certs/client
+        source: ${STACK_DATA:?set STACK_DATA}/docker-certs/client
         target: /certs/client
         read_only: true
         bind:
@@ -33,34 +32,35 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/openchamber
+        source: ${AGENT_CONFIG_DIR:?set AGENT_CONFIG_DIR}/openchamber
         target: /home/openchamber/.config
         bind:
           create_host_path: false
       - type: bind
-        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/plans
+        source: ${AGENT_CONFIG_DIR:?set AGENT_CONFIG_DIR}/plans
         target: /home/openchamber/.opencode/plan
         bind:
           create_host_path: false
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack-test/data}/openchamber/local
+        source: ${STACK_DATA:?set STACK_DATA}/openchamber/local
         target: /home/openchamber/.local
         bind:
           create_host_path: false
       # /home/openchamber is root-owned; plugin installs need a writable cache.
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack-test/data}/openchamber/cache
+        source: ${STACK_DATA:?set STACK_DATA}/openchamber/cache
         target: /home/openchamber/.cache
         bind:
           create_host_path: false
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack-test/data}/openchamber/ssh
+        source: ${STACK_DATA:?set STACK_DATA}/openchamber/ssh
         target: /home/openchamber/.ssh
         bind:
           create_host_path: false
     networks:
       - default
       - docker-api
+      - knowledge-agents
     depends_on:
       - docker
       - cli-proxy-api
@@ -77,13 +77,13 @@ services:
       CPA_API_KEY: ${CPA_API_KEY:-}
     volumes:
       - type: bind
-        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/cliproxyapi/config.yaml
+        source: ${AGENT_CONFIG_DIR:?set AGENT_CONFIG_DIR}/cliproxyapi/config.yaml
         target: /CLIProxyAPI/config.yaml
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/cliproxyapi/auths
+        source: ${AGENT_CONFIG_DIR:?set AGENT_CONFIG_DIR}/cliproxyapi/auths
         target: /root/.cli-proxy-api
         bind:
           create_host_path: false
@@ -96,11 +96,11 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
       CPA_API_KEY: ${CPA_API_KEY:-}
     env_file:
-      - path: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/secrets.env
+      - path: ${AGENT_CONFIG_DIR:?set AGENT_CONFIG_DIR}/secrets.env
         required: false
     volumes:
       - type: bind
-        source: ${AGENT_CONFIG_DIR:-${STACK_DATA:-/opt/agent-stack-test/data}/config}/litellm
+        source: ${AGENT_CONFIG_DIR:?set AGENT_CONFIG_DIR}/litellm
         target: /app/config
         read_only: true
         bind:
@@ -115,16 +115,17 @@ services:
     runtime: sysbox-runc
     networks:
       - docker-api
+      - knowledge-telemetry
     environment:
       DOCKER_TLS_CERTDIR: /certs
     volumes:
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack-test/data}/docker-certs
+        source: ${STACK_DATA:?set STACK_DATA}/docker-certs
         target: /certs
         bind:
           create_host_path: false
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack-test/data}/docker
+        source: ${STACK_DATA:?set STACK_DATA}/docker
         target: /var/lib/docker
         bind:
           create_host_path: false
@@ -153,7 +154,7 @@ services:
       WORKSPACES_DIR: ${WORKSPACES_DIR:?set WORKSPACES_DIR}
     volumes:
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack-test/data}/docker-certs/client
+        source: ${STACK_DATA:?set STACK_DATA}/docker-certs/client
         target: /certs/client
         read_only: true
         bind:
@@ -165,7 +166,7 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ${STACK_DATA:-/opt/agent-stack-test/data}/dagu
+        source: ${STACK_DATA:?set STACK_DATA}/dagu
         target: /var/lib/dagu
         bind:
           create_host_path: false
@@ -175,7 +176,13 @@ services:
       - docker
     restart: unless-stopped
 
-# Not internal: the build daemon pulls images. Only openchamber and the daemon join docker-api.
+# knowledge-* have fixed names; knowledge/compose.yaml joins them as external.
 networks:
   default: {}
   docker-api: {}
+  knowledge-agents:
+    name: knowledge-agents
+    internal: true
+  knowledge-telemetry:
+    name: knowledge-telemetry
+    internal: true

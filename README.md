@@ -3,11 +3,13 @@
 One Compose host that runs four services: `openchamber` (agent UI), `cli-proxy-api` (model provider, "cpa"), `litellm` (model gateway with provider fallback) and `docker` (Docker-in-Docker on Sysbox).
 Builds run in throwaway containers through the `tb` script, not on the host.
 
+The repo has two stacks: `agent/` (this guide) and `knowledge/` (optional; see [knowledge/README.md](knowledge/README.md)).
+
 ## Layout
 
 | Path | What |
 |---|---|
-| `/opt/agent-stack-test` | this repo (`compose.yaml`, `.env`) |
+| `/opt/agent-stack-test/agent` | agent compose and `.env` |
 | `/opt/agent-stack-test/data` | persistent data (`STACK_DATA`) |
 | `/opt/agent-stack-test/data/config` | config: openchamber, plans, cliproxyapi, litellm, `secrets.env` (`AGENT_CONFIG_DIR`) |
 | `/opt/agent-stack-test/workspace` | project checkouts, mounted at the same path in openchamber and docker (`WORKSPACES_DIR`) |
@@ -86,10 +88,10 @@ The last two lines must print `active` and `sysbox-runc`.
 sudo mkdir -p /opt/agent-stack-test
 sudo chown "$USER":"$USER" /opt/agent-stack-test
 git clone https://github.com/Thewuuryar/agent-stack.git /opt/agent-stack-test
-cd /opt/agent-stack-test
+cd /opt/agent-stack-test/agent
 ```
 
-All later blocks run from `/opt/agent-stack-test`.
+All later blocks run from `/opt/agent-stack-test/agent`.
 
 ### 5. Create .env
 
@@ -216,7 +218,7 @@ Dagu runs scheduled, deterministic jobs. It is off by default (profile `automati
 `knowledge-site` (daily at 03:00) builds code graphs, README mind maps and a CodeCharta city for the workspaces, with no LLM. Create the output dir once (job containers run as different users), then start Dagu:
 
 ```bash
-cd /opt/agent-stack-test
+cd /opt/agent-stack-test/agent
 set -a; . ./.env; set +a
 sudo mkdir -m 777 "$WORKSPACES_DIR"/.knowledge-site
 docker compose --profile automation up -d dagu
@@ -234,26 +236,40 @@ Outputs land in `${WORKSPACES_DIR}/.knowledge-site`. Override the defaults with 
 
 ## Knowledge stack
 
-Optional: Anytype notes for the agents, plus telemetry. See [knowledge/README.md](knowledge/README.md) for the services. In `knowledge/.env`, `WORKSPACES_DIR` must be `/opt/agent-stack-test/workspace` (the example already has it). To wire it into openchamber, run from `/opt/agent-stack-test` with `.env` loaded:
+Optional: Anytype notes for the agents, plus telemetry. See [knowledge/README.md](knowledge/README.md) for the services. In `knowledge/.env`, `WORKSPACES_DIR` must be `/opt/agent-stack-test/workspace` (the example already has it). To wire it into openchamber, run from `/opt/agent-stack-test/agent` with `.env` loaded:
 
 ```bash
-docker network create --internal knowledge-agents
-docker network create --internal knowledge-telemetry
-cp examples/compose.knowledge.yaml compose.override.yaml
 sudo install -d -o 1000 -g 1000 "$AGENT_CONFIG_DIR"/openchamber/opencode/skills
-sudo cp -r knowledge/skills/anytype-notes "$AGENT_CONFIG_DIR"/openchamber/opencode/skills/
+sudo cp -r ../knowledge/skills/anytype-notes "$AGENT_CONFIG_DIR"/openchamber/opencode/skills/
 sudo chown -R 1000:1000 "$AGENT_CONFIG_DIR"/openchamber/opencode
 docker compose up -d
 ```
 
-`compose.override.yaml` is git-ignored. It puts `openchamber` on `knowledge-agents` and `docker` on `knowledge-telemetry`. Then, by hand:
+The agent stack creates the `knowledge-agents` and `knowledge-telemetry` networks; start it before the knowledge stack, then `cd ../knowledge && docker compose up -d`. Then, by hand:
 
-- Merge `examples/opencode.anytype-mcp.json` into `data/config/openchamber/opencode/opencode.json`.
+- Merge `agent/examples/opencode.anytype-mcp.json` into `data/config/openchamber/opencode/opencode.json`.
 - Add `ANYTYPE_API_KEY` to `data/config/secrets.env`.
+
+## Upgrading from the single-folder layout
+
+If you already run the single-folder layout (everything at the repo root), bring the old project down before `git pull`: the Compose project name changes from the folder name, so the old containers must be stopped and the old override removed first.
+
+```bash
+cd /opt/agent-stack-test && docker compose down
+(cd knowledge && docker compose down)
+docker network rm knowledge-agents knowledge-telemetry
+rm -f compose.override.yaml
+git pull
+mv .env agent/.env
+cd agent && docker compose up -d
+cd ../knowledge && docker compose up -d
+```
+
+Data lives in bind mounts, so nothing is lost.
 
 ## Using tb
 
-Put a `.tb` file in the project root. Its first line is the image (see `examples/.tb`). Then:
+Put a `.tb` file in the project root. Its first line is the image (see `agent/examples/.tb`). Then:
 
 ```sh
 tb <cmd>
@@ -271,6 +287,7 @@ tb sh -c 'cmd1 | cmd2'   # for pipes
 - **TLS on 2376 only, never 2375.** A plain Docker API reachable from a build container could be used to start a container that remounts `.git` writable. Client certs are mounted read-only into `openchamber` only.
 - **`.git` read-only in `tb`.** This stops build and install scripts from rewriting hooks or config. It does not stop the agent itself, which holds the client certs and can talk to the daemon directly.
 - **Docker API on its own network.** Only openchamber and dagu share `docker-api` with the build daemon; litellm and cli-proxy-api can't reach the Docker API.
+- **Two folders, no override.** The agent stack owns the knowledge networks (fixed names); the knowledge stack joins them as external.
 - **Dagu holds the dind client certs:** never on `apps`, no tile; jobs are deterministic, no LLM steps.
 - **Never on `apps`.** openchamber, litellm, cli-proxy-api, docker (dind), anytype and dagu never join `apps` and never get `muximux.*` labels.
 - **No toolchains in this repo.** Per-project images or devcontainers are separate, later work.
