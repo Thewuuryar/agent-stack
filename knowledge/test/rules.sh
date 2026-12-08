@@ -72,6 +72,20 @@ out=$(printf '%s' "$cfg" | jq -r '
 [ -z "$out" ] || fail="$fail$out
 "
 
+# code-review-graph MCP: knowledge-agents only, no host port.
+out=$(printf '%s' "$cfg" | jq -r '
+  .services."code-review-graph-mcp" as $s
+  | ($s.networks // {} | keys) as $nets
+  | (
+      (select($nets != ["knowledge-agents"])
+        | "code-review-graph-mcp: networks [\($nets | join(","))], want [knowledge-agents]"),
+      (select((($s.ports // []) | length) > 0)
+        | "code-review-graph-mcp: publishes a port, want none")
+    )
+')
+[ -z "$out" ] || fail="$fail$out
+"
+
 # Muximux render: services with a muximux label = services on apps = TILES.
 out=$(printf '%s' "$cfg_mux" | jq -r --arg tiles "$TILES" '
   def names(f): [.services | to_entries[] | select(f) | .key] | sort;

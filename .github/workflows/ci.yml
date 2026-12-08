@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: shellcheck
-        run: shellcheck test/*.sh
+        run: shellcheck test/*.sh code-review-graph/entrypoint.sh
       - name: compose config
         run: cp .env.example .env && docker compose config -q
       - name: knowledge rules
@@ -53,6 +53,8 @@ jobs:
         run: docker compose build anytype && docker run --rm knowledge-anytype:0.5.4 anytype --version | grep -F 0.5.4
       - name: graphify-mcp image
         run: docker compose build graphify-mcp && docker run --rm knowledge-graphify-mcp:0.9.128 graphify-mcp --help | grep -F -- --transport
+      - name: code-review-graph-mcp image
+        run: docker compose build code-review-graph-mcp && docker run --rm --entrypoint code-review-graph knowledge-code-review-graph:2.4.0 serve --help | grep -F -- --http
       - uses: actions/setup-node@v6
         with:
           node-version: 24

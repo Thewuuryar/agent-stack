@@ -156,3 +156,20 @@ services:
       - ${WORKSPACES_DIR:?set WORKSPACES_DIR}/.knowledge-site/graphify:/graphs:ro
     networks:
       - knowledge-agents
+
+  # code-review-graph MCP server for agents, read-only over the prebuilt graphs.
+  # One serve process per repo on consecutive ports (5555, 5556, ...); agents only:
+  # no port, no tile, no default network.
+  code-review-graph-mcp:
+    build: ./code-review-graph
+    image: knowledge-code-review-graph:2.4.0
+    restart: unless-stopped
+    environment:
+      CRG_REPOS: ${CRG_REPOS:-tetera agent-stack}
+    read_only: true
+    cap_drop: [ALL]
+    volumes:
+      - ${WORKSPACES_DIR:?set WORKSPACES_DIR}:/repos:ro
+      - ${WORKSPACES_DIR:?set WORKSPACES_DIR}/.knowledge-site/crg-data:/data:ro
+    networks:
+      - knowledge-agents
