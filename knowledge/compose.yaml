@@ -55,6 +55,10 @@ services:
     image: ghcr.io/sourcebot-dev/sourcebot:v6.1.4
     user: sourcebot
     restart: unless-stopped
+    # Explicit so the muximux overlay's `networks: [apps]` adds a network
+    # instead of replacing the implicit default (which would cut sourcebot
+    # off from postgres and redis).
+    networks: [default]
     ports: ["127.0.0.1:${SOURCEBOT_PORT:-8383}:3000"]
     environment:
       CONFIG_PATH: /config/config.json

@@ -100,7 +100,9 @@ out=$(printf '%s' "$cfg_mux" | jq -r --arg tiles "$TILES" '
       (select(.services.anytype != null and (.services.anytype.labels // {} | keys | any(startswith("muximux."))))
         | "anytype: has a muximux label"),
       (select(.services.openobserve.networks // {} | keys | index("knowledge-telemetry") | not)
-        | "openobserve: lost knowledge-telemetry in the muximux render")
+        | "openobserve: lost knowledge-telemetry in the muximux render"),
+      (select(.services.sourcebot.networks // {} | keys | index("default") | not)
+        | "sourcebot: lost default in the muximux render")
     )
 ')
 [ -z "$out" ] || fail="$fail$out
