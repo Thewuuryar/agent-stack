@@ -1,0 +1,24 @@
+{
+  "mcp": {
+    "servers": {
+      "graphify": {
+        "type": "remote",
+        "url": "http://graphify-mcp:8080/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:GRAPHIFY_API_KEY}"
+        }
+      },
+      "code-review-graph-tetera": {
+        "type": "remote",
+        "url": "http://code-review-graph-mcp:5555/mcp",
+        "oauth": false
+      },
+      "code-review-graph-agent-stack": {
+        "type": "remote",
+        "url": "http://code-review-graph-mcp:5556/mcp",
+        "oauth": false
+      }
+    }
+  }
+}

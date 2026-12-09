@@ -44,15 +44,17 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: shellcheck
-        run: shellcheck test/*.sh
+        run: shellcheck test/*.sh code-review-graph/entrypoint.sh
       - name: compose config
         run: cp .env.example .env && docker compose config -q
       - name: knowledge rules
         run: sh test/rules.sh
-      - name: sourcebot-gate Caddyfile
-        run: docker run --rm -v "$PWD/sourcebot-gate:/etc/caddy:ro" caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile
       - name: anytype image
         run: docker compose build anytype && docker run --rm knowledge-anytype:0.5.4 anytype --version | grep -F 0.5.4
+      - name: graphify-mcp image
+        run: docker compose build graphify-mcp && docker run --rm knowledge-graphify-mcp:0.9.128 graphify-mcp --help | grep -F -- --transport
+      - name: code-review-graph-mcp image
+        run: docker compose build code-review-graph-mcp && docker run --rm --entrypoint code-review-graph knowledge-code-review-graph:2.4.0 serve --help | grep -F -- --http
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -72,9 +74,22 @@ jobs:
           sed -i "s|^STACK_DATA=.*|STACK_DATA=$RUNNER_TEMP/data|" .env
           sed -i "s|^WORKSPACES_DIR=.*|WORKSPACES_DIR=$RUNNER_TEMP/ws|" .env
           # The example URL has <placeholders>; Sourcebot needs a valid URL.
-          sed -i 's|^SOURCEBOT_AUTH_URL=.*|SOURCEBOT_AUTH_URL=http://localhost:3000|' .env
+          sed -i 's|^SOURCEBOT_AUTH_URL=.*|SOURCEBOT_AUTH_URL=http://127.0.0.1:8383|' .env
       - name: smoke test
         run: sh test/smoke.sh
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: shellcheck
+        run: shellcheck scripts/*.sh
+      - name: service map
+        run: sh scripts/gen-service-map.sh
+      - name: service map is current
+        run: git diff --exit-code docs/
+      - name: diagram names
+        run: sh scripts/check-diagram-names.sh
 
   gitleaks:
     runs-on: ubuntu-latest

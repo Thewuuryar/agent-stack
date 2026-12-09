@@ -3,7 +3,9 @@
 set -eu
 
 # Services that get a Muximux tile in examples/compose.muximux.yaml.
-TILES="graphify-viewer codecharta openobserve sourcebot-gate"
+TILES="graphify-viewer codecharta openobserve sourcebot"
+# Services allowed to publish a host port: web UIs only, on loopback.
+UI_SERVICES="graphify-viewer codecharta openobserve sourcebot"
 
 # Use .env when present, else the example values (required vars must be set).
 env_file=.env
@@ -14,12 +16,19 @@ cfg_mux=$(docker compose --env-file "$env_file" -f compose.yaml -f examples/comp
 
 fail=
 
-# Base render: no ports, no muximux labels, no apps network; images pinned.
-out=$(printf '%s' "$cfg" | jq -r '
+# Base render: every port on 127.0.0.1 and only UI services publish one, no
+# muximux labels, no apps network; images pinned.
+out=$(printf '%s' "$cfg" | jq -r --arg uis "$UI_SERVICES" '
   .services | to_entries[] | .key as $s | .value as $v
   | ($v.networks // {} | keys) as $nets
+  | ($uis | split(" ")) as $ui
   | (
-      (select($v.ports // [] | length > 0) | "\($s): publishes ports"),
+      (($v.ports // [])[] as $p
+        | (select($p.host_ip != "127.0.0.1")
+            | "\($s): port \($p.published) on host_ip \($p.host_ip // "(none)"), want 127.0.0.1"),
+          (select($ui | index($s) | not)
+            | "\($s): publishes port \($p.published), not a UI service")
+      ),
       ($v.labels // {} | keys[] | select(startswith("muximux.")) | "\($s): has label \(.)"),
       (select($nets | index("apps")) | "\($s): is on network apps"),
       (select(($v.image // "") | test(":[^:/@]+$") | not) | "\($s): image \($v.image // "(none)") has no tag"),
@@ -29,13 +38,12 @@ out=$(printf '%s' "$cfg" | jq -r '
 [ -z "$out" ] || fail="$fail$out
 "
 
-# Sourcebot, Postgres and Redis sit on sourcebot-internal and nothing else, in both renders.
+# Sourcebot's datastores are reachable only from the default network, never the host.
 for c in "$cfg" "$cfg_mux"; do
   out=$(printf '%s' "$c" | jq -r '
-    ["sourcebot", "postgres", "redis"][] as $s
-    | (.services[$s].networks // {} | keys) as $nets
-    | select($nets != ["sourcebot-internal"])
-    | "\($s): networks [\($nets | join(","))], want [sourcebot-internal]"
+    ["postgres", "redis"][] as $s
+    | select((.services[$s].ports // []) | length > 0)
+    | "\($s): publishes a port, want none"
   ')
   [ -z "$out" ] || fail="$fail$out
 "
@@ -46,6 +54,34 @@ out=$(printf '%s' "$cfg" | jq -r '
   (.services.anytype.networks // {} | keys) as $nets
   | select($nets != ["default", "knowledge-agents"])
   | "anytype: networks [\($nets | join(","))], want [default,knowledge-agents]"
+')
+[ -z "$out" ] || fail="$fail$out
+"
+
+# Graphify MCP: knowledge-agents only, no host port.
+out=$(printf '%s' "$cfg" | jq -r '
+  .services."graphify-mcp" as $s
+  | ($s.networks // {} | keys) as $nets
+  | (
+      (select($nets != ["knowledge-agents"])
+        | "graphify-mcp: networks [\($nets | join(","))], want [knowledge-agents]"),
+      (select((($s.ports // []) | length) > 0)
+        | "graphify-mcp: publishes a port, want none")
+    )
+')
+[ -z "$out" ] || fail="$fail$out
+"
+
+# code-review-graph MCP: knowledge-agents only, no host port.
+out=$(printf '%s' "$cfg" | jq -r '
+  .services."code-review-graph-mcp" as $s
+  | ($s.networks // {} | keys) as $nets
+  | (
+      (select($nets != ["knowledge-agents"])
+        | "code-review-graph-mcp: networks [\($nets | join(","))], want [knowledge-agents]"),
+      (select((($s.ports // []) | length) > 0)
+        | "code-review-graph-mcp: publishes a port, want none")
+    )
 ')
 [ -z "$out" ] || fail="$fail$out
 "
@@ -64,7 +100,9 @@ out=$(printf '%s' "$cfg_mux" | jq -r --arg tiles "$TILES" '
       (select(.services.anytype != null and (.services.anytype.labels // {} | keys | any(startswith("muximux."))))
         | "anytype: has a muximux label"),
       (select(.services.openobserve.networks // {} | keys | index("knowledge-telemetry") | not)
-        | "openobserve: lost knowledge-telemetry in the muximux render")
+        | "openobserve: lost knowledge-telemetry in the muximux render"),
+      (select(.services.sourcebot.networks // {} | keys | index("default") | not)
+        | "sourcebot: lost default in the muximux render")
     )
 ')
 [ -z "$out" ] || fail="$fail$out

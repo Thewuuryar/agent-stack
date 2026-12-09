@@ -1,6 +1,6 @@
 #!/bin/sh
-# Brings up the web services and probes them over the apps network. Needs
-# Docker; meant for CI. Run from knowledge/.
+# Brings up the web services and probes them on their host loopback ports.
+# Needs Docker; meant for CI. Run from knowledge/.
 set -eu
 
 # STACK_DATA and WORKSPACES_DIR come from .env.
@@ -31,32 +31,43 @@ chmod a+r "$WORKSPACES_DIR/.knowledge-site/hello.txt"
 
 trap 'compose down' EXIT
 
-compose up -d graphify-viewer codecharta openobserve sourcebot sourcebot-gate postgres redis
+compose up -d graphify-viewer codecharta openobserve sourcebot postgres redis
 
-for url in http://graphify-viewer:8080/hello.txt http://codecharta:80/ http://openobserve:5080/healthz http://sourcebot-gate:8080/; do
-  ok=
-  i=0
-  while [ "$i" -lt 30 ]; do
-    if [ "$url" = "http://sourcebot-gate:8080/" ]; then
-      # Any HTTP status below 500 counts; wget exits non-zero on 4xx, so parse stderr.
-      status=$(docker run --rm --network apps caddy:2.11.9-alpine wget -S --spider "$url" 2>&1 \
-        | sed -n 's|^ *HTTP/[0-9.]* \([0-9][0-9]*\).*|\1|p' | tail -n 1) || status=
-      if [ -n "$status" ] && [ "$status" -lt 500 ]; then
-        ok=1
-        break
-      fi
-    elif docker run --rm --network apps caddy:2.11.9-alpine wget -qO- "$url" >/dev/null 2>&1; then
-      ok=1
-      break
-    fi
-    i=$((i + 1))
-    sleep 2
-  done
-  if [ -z "$ok" ]; then
+# UIs answer on 127.0.0.1:<published port> from the host.
+site_port=${KNOWLEDGE_SITE_PORT:-8380}
+charta_port=${CODECHARTA_PORT:-8381}
+observe_port=${OPENOBSERVE_PORT:-8382}
+
+for url in \
+  "http://127.0.0.1:$site_port/hello.txt" \
+  "http://127.0.0.1:$charta_port/" \
+  "http://127.0.0.1:$observe_port/healthz"; do
+  if ! curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "$url" >/dev/null 2>&1; then
     echo "smoke: $url did not answer" >&2
     compose logs >&2
     exit 1
   fi
   echo "smoke: $url ok"
 done
+
+url=http://127.0.0.1:${SOURCEBOT_PORT:-8383}/
+ok=
+i=0
+while [ "$i" -lt 30 ]; do
+  # Any HTTP status below 500 counts.
+  status=$(curl -s -o /dev/null -w '%{http_code}' "$url") || status=
+  if [ -n "$status" ] && [ "$status" != 000 ] && [ "$status" -lt 500 ]; then
+    ok=1
+    break
+  fi
+  i=$((i + 1))
+  sleep 2
+done
+if [ -z "$ok" ]; then
+  echo "smoke: $url did not answer" >&2
+  compose logs >&2
+  exit 1
+fi
+echo "smoke: $url ok"
+
 echo "knowledge smoke ok"
