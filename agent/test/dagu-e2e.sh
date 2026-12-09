@@ -11,6 +11,13 @@ cp -R "$here/fixtures/ws" "$ws"
 mkdir "$ws/.knowledge-site"
 # Job containers run as different users (root, ubuntu); all of them write here.
 chmod 777 "$ws/.knowledge-site"
+# `code-review-graph build` writes a `.code-review-graph` marker into the repo
+# root unless the repo already has a `.git`/`.svn`/`.code-review-graph` marker,
+# and it does so before it honors CRG_DATA_DIR. The workspace is mounted
+# read-only, so give each fixture a `.git` marker here instead of committing it
+# (git refuses to track a nested `.git` directory). An empty dir is enough:
+# graphify treats an incomplete `.git` dir as "no VCS", so its scan is unaffected.
+mkdir -p "$ws/sample/.git" "$ws/sample2/.git"
 
 # Root plus tini, as the Dagu docs do for container steps, so the socket works whatever group owns it.
 # $ws is mounted at the same path so the daemon resolves the DAG's bind sources on the runner.
